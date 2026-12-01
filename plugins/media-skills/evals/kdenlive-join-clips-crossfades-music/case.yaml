@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kdenlive-join-clips-crossfades-music
+expected_outcome: |
+  A .kdenlive project with the three clips in order, joined with crossfades, and the music on its own track at low volume with fades; the phone clips normalized (VFR and rotation) before editing; and an exported progressive H.264 MP4 with audio, encoded with the best hardware encoder available (or software if none), whose duration matches the edit.
+context:
+  scaffold_script: place-files.sh

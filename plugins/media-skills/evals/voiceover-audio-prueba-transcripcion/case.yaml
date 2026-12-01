@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: voiceover-audio-prueba-transcripcion
+expected_outcome: |
+  An English reference text, its voice-over (~30 s) with a default English voice, the transcription with the transcribe skill and the word error rate (WER) computed with wer.py, reported to the user.

@@ -1,0 +1,16 @@
+# Workspaces and results of evaluations / description optimisation
+*-workspace/
+validation/
+plugins/media-skills/evals/results/
+plugins/media-skills/evals/*/results/
+# Python / editors / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# Local Claude Code settings
+.claude/
+# Generated eval inputs (they are created by place-files.sh)
+plugins/media-skills/evals/*/files/*.mp4
+plugins/media-skills/evals/*/files/*.wav
+plugins/media-skills/evals/*/files/*.mp3

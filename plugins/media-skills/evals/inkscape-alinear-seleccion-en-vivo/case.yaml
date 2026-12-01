@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: inkscape-alinear-seleccion-en-vivo
+expected_outcome: |
+  In the dedicated instance, the selected objects end up centred on the page and red, using inklive.py (inspect, action object-align, edit), without using actions outside the allow-list, and verified with a PNG export.
+context:
+  scaffold_script: place-files.sh

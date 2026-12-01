@@ -1,0 +1,82 @@
+[
+ {
+  "query": "hazme en blender una escena con una mesa de madera, una taza encima y luz de atardecer entrando por la ventana",
+  "should_trigger": true
+ },
+ {
+  "query": "renderiza la animación de sistema_solar.blend entera a 1080p, son 2880 fotogramas, déjalo toda la noche y por la mañana quiero el mp4",
+  "should_trigger": true
+ },
+ {
+  "query": "exporta el modelo de la silla a GLB para meterlo en la web, con las texturas incrustadas",
+  "should_trigger": true
+ },
+ {
+  "query": "en la escena que tengo abierta en blender pon la cámara más baja mirando hacia arriba al edificio y ponle un material de cristal a las ventanas",
+  "should_trigger": true
+ },
+ {
+  "query": "escríbeme un script bpy que genere 50 cubos aleatorios con colores distintos y los anime cayendo",
+  "should_trigger": true
+ },
+ {
+  "query": "júntame los renders del sistema solar con música y fundidos en kdenlive",
+  "should_trigger": false
+ },
+ {
+  "query": "vectoriza este logo en png para luego extruirlo",
+  "should_trigger": false
+ },
+ {
+  "query": "¿qué tarjeta gráfica me compro para renderizar con Cycles, una 4070 o una 7900 XT?",
+  "should_trigger": false
+ },
+ {
+  "query": "hazme un diagrama de la arquitectura del proyecto en svg",
+  "should_trigger": false
+ },
+ {
+  "query": "comprime el mp4 del render para mandarlo por WhatsApp",
+  "should_trigger": false
+ },
+ {
+  "query": "build me a blender scene with a wooden table, a mug on top and sunset light coming through the window",
+  "should_trigger": true
+ },
+ {
+  "query": "render the whole solar_system.blend animation at 1080p overnight, it's 2880 frames; I want the mp4 in the morning even if blender crashes halfway",
+  "should_trigger": true
+ },
+ {
+  "query": "export the chair model to GLB for the website with textures embedded",
+  "should_trigger": true
+ },
+ {
+  "query": "in my open blender scene lower the camera so it looks up at the building and give the windows a glass material",
+  "should_trigger": true
+ },
+ {
+  "query": "I have this 3D model .stl from thingiverse, decimate it to under 50k faces and export it again",
+  "should_trigger": true
+ },
+ {
+  "query": "edit the solar system renders together with music and crossfades",
+  "should_trigger": false
+ },
+ {
+  "query": "trace this png logo into a vector so I can extrude it later",
+  "should_trigger": false
+ },
+ {
+  "query": "which GPU should I buy for Cycles rendering, a 4070 or a 7900 XT?",
+  "should_trigger": false
+ },
+ {
+  "query": "write a three.js page that shows a spinning cube",
+  "should_trigger": false
+ },
+ {
+  "query": "compress the render mp4 so I can send it on WhatsApp",
+  "should_trigger": false
+ }
+]

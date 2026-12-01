@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Long-term archive encode of a finished video: HEVC, quality-based, smaller file.
+# Shared by the kdenlive and blender skills.
+#
+#   optimize_video INPUT [OUTPUT] [--crf N] [--preset P] [--strip-audio]
+#
+# OUTPUT defaults to INPUT without extension + "_hevc.mp4". The input is never modified.
+# Encoder: the "optimize" row of scripts/lib/encoders.sh (libx265 CRF 28 preset
+# medium in software, or the detected hardware HEVC encoder at the equivalent quality).
+# Force one with MEDIA_FORCE_ENCODER=nvenc|videotoolbox|vaapi|software.
+# Settings (flags, env or media-config): MEDIA_OPTIMIZE_CRF (28), MEDIA_OPTIMIZE_PRESET
+# (medium, software only), MEDIA_OPTIMIZE_STRIP_AUDIO (false). Audio: AAC 128k. Metadata kept.
+# ffmpeg: Kdenlive's (more hardware encoders) when Kdenlive is installed and the paths are not
+# under /tmp, otherwise the system ffmpeg; MEDIA_FFMPEG=kdenlive|system overrides.
+#
+# Last line: RESULT_OK {"input", "output", "encoder", "backend", "input_bytes", "output_bytes", "seconds"}
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/portable.sh
+. "$PLUGIN_DIR/scripts/lib/portable.sh"
+# shellcheck source=lib/config.sh
+. "$PLUGIN_DIR/scripts/lib/config.sh"
+# shellcheck source=lib/encoders.sh
+. "$PLUGIN_DIR/scripts/lib/encoders.sh"
+KMEDIA="$PLUGIN_DIR/skills/kdenlive/scripts/kmedia.sh"
+
+msg()  { echo "[optimize_video] $*" >&2; }
+fail() { msg "ERROR: $1"; exit "${2:-2}"; }
+usage="usage: optimize_video INPUT [OUTPUT] [--crf N] [--preset P] [--strip-audio]"
+
+input=""; output=""; strip=$(lower "$(cfg MEDIA_OPTIMIZE_STRIP_AUDIO false)")
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --crf) [[ $# -ge 2 && $2 =~ ^[0-9]+$ ]] || fail "$usage"; export MEDIA_OPTIMIZE_CRF=$2; shift 2 ;;
+    --preset) [[ $# -ge 2 ]] || fail "$usage"; export MEDIA_OPTIMIZE_PRESET=$2; shift 2 ;;
+    --strip-audio) strip=true; shift ;;
+    -*) fail "unknown option: $1 ($usage)" ;;
+    *) if [[ -z $input ]]; then input=$1; elif [[ -z $output ]]; then output=$1; else fail "$usage"; fi; shift ;;
+  esac
+done
+[[ -n $input ]] || fail "no input file ($usage)"
+[[ -f $input ]] || fail "input video not found: $input"
+input=$(abspath "$input")
+output=$(abspath "${output:-${input%.*}_hevc.mp4}")
+[[ $output != "$input" ]] || fail "OUTPUT must differ from INPUT"
+mkdir -p "$(dirname "$output")"
+
+# Archive encodes favour size/quality over speed: software libx265 by default (the original,
+# tested behaviour). MEDIA_OPTIMIZE_ENCODER=auto uses the detected hardware encoder instead.
+if [[ -z ${MEDIA_FORCE_ENCODER:-} ]]; then
+  opt=$(lower "$(cfg MEDIA_OPTIMIZE_ENCODER software)")
+  [[ $opt != auto ]] && export MEDIA_FORCE_ENCODER=$opt
+fi
+
+# Which ffmpeg
+choice=$(lower "$(cfg MEDIA_FFMPEG auto)")
+if [[ $choice == auto && $(lower "${MEDIA_FORCE_ENCODER:-}") == software ]] && have ffmpeg; then choice=system; fi
+if [[ $choice == auto ]]; then
+  choice=system
+  if "$PLUGIN_DIR/scripts/env_detect" kdenlive 2>/dev/null | grep -q '"found": true' \
+     && [[ $input != /tmp/* && $output != /tmp/* ]]; then choice=kdenlive; fi
+  have ffmpeg || choice=kdenlive
+fi
+if [[ $choice == kdenlive ]]; then ENC_FFMPEG=("$KMEDIA" ffmpeg); else ENC_FFMPEG=(ffmpeg); fi
+
+pre=(); venc=()
+enc_pick optimize || exit 1
+read_lines pre enc_ffmpeg_pre
+read_lines venc enc_ffmpeg_video optimize 250
+vf=()
+[[ $ENC_BACKEND == vaapi ]] && vf=(-vf "format=nv12$(enc_vf_suffix)")
+if [[ $strip == true ]]; then audio=(-an); msg "audio will be removed"; else audio=(-c:a aac -b:a 128k); fi
+
+msg "optimizing: $(basename "$input") with $ENC_CODEC ($ENC_BACKEND), quality $(enc_optimize_q)"
+SECONDS=0
+"${ENC_FFMPEG[@]}" -nostdin -hide_banner -loglevel error -stats -y "${pre[@]+"${pre[@]}"}" -i "$input" \
+  -map 0:v:0 -map '0:a?' "${vf[@]+"${vf[@]}"}" "${venc[@]}" "${audio[@]}" -map_metadata 0 -movflags +faststart "$output" \
+  || fail "ffmpeg failed (try MEDIA_FORCE_ENCODER=software)" 1
+
+in_b=$(wc -c < "$input" | tr -d ' '); out_b=$(wc -c < "$output" | tr -d ' ')
+LC_ALL=C awk -v a="$in_b" -v b="$out_b" 'BEGIN{printf "[optimize_video] %.1f MB -> %.1f MB (%.0f%%)\n", a/1e6, b/1e6, (a>0? b*100/a : 0)}' >&2
+python3 -c 'import json,sys; a=sys.argv[1:]; print("RESULT_OK " + json.dumps({"input": a[0], "output": a[1], "encoder": a[2],
+  "backend": a[3], "input_bytes": int(a[4]), "output_bytes": int(a[5]), "seconds": int(a[6])}, ensure_ascii=False))' \
+  "$input" "$output" "$ENC_CODEC" "$ENC_BACKEND" "$in_b" "$out_b" "$SECONDS"

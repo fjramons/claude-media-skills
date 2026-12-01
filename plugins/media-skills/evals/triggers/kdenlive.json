@@ -1,0 +1,82 @@
+[
+ {
+  "query": "júntame estos tres clips del móvil de la excursión (están en ~/Vídeos/excursion) en un solo vídeo con fundidos y algo de música suave de fondo",
+  "should_trigger": true
+ },
+ {
+  "query": "comprime este vídeo de 400 MB de la comunión para mandarlo por WhatsApp sin que se vea mal",
+  "should_trigger": true
+ },
+ {
+  "query": "pásame la grabación horizontal de la ruta a vertical 9:16 para un reel, que ocupe toda la pantalla y con subtítulos",
+  "should_trigger": true
+ },
+ {
+  "query": "en el proyecto montaje.kdenlive el título de entrada sale muy pronto, retrásalo 2 segundos y que dure hasta el segundo 6",
+  "should_trigger": true
+ },
+ {
+  "query": "de estas 2 horas de grabación de la charla sácame un vídeo de 1 minuto con lo mejor para redes",
+  "should_trigger": true
+ },
+ {
+  "query": "transcríbeme la entrevista de audio entrevista.m4a y hazme un resumen",
+  "should_trigger": false
+ },
+ {
+  "query": "renderiza la animación del sistema solar de blender a 4K esta noche",
+  "should_trigger": false
+ },
+ {
+  "query": "hazme el rótulo en svg para el short con el título de la ruta",
+  "should_trigger": false
+ },
+ {
+  "query": "¿qué editor de vídeo gratuito me recomiendas para Linux, Kdenlive o DaVinci Resolve?",
+  "should_trigger": false
+ },
+ {
+  "query": "ponle voz en off sintética a este guion y guárdala en mp3",
+  "should_trigger": false
+ },
+ {
+  "query": "stitch these three phone clips from the hike (in ~/Videos/hike) into one video with crossfades and some soft background music",
+  "should_trigger": true
+ },
+ {
+  "query": "compress this 400 MB birthday video so I can send it on WhatsApp without it looking terrible",
+  "should_trigger": true
+ },
+ {
+  "query": "turn my horizontal trail recording into a vertical 9:16 reel that fills the screen, with burned-in subtitles",
+  "should_trigger": true
+ },
+ {
+  "query": "export project.kdenlive for youtube, and also a smaller draft version so I can check it on my phone",
+  "should_trigger": true
+ },
+ {
+  "query": "from this 2-hour talk recording, cut me a 1-minute highlight video for social media",
+  "should_trigger": true
+ },
+ {
+  "query": "transcribe interview.m4a and write me a summary of the key points",
+  "should_trigger": false
+ },
+ {
+  "query": "render the solar system animation in blender at 4K overnight",
+  "should_trigger": false
+ },
+ {
+  "query": "design a thumbnail svg for my youtube video",
+  "should_trigger": false
+ },
+ {
+  "query": "write a python script with moviepy that adds a watermark to every video in a folder for my web app's upload pipeline",
+  "should_trigger": false
+ },
+ {
+  "query": "generate a synthetic voice reading this script and save it as mp3",
+  "should_trigger": false
+ }
+]

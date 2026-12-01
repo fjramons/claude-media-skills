@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kdenlive-vertical-short-with-title
+expected_outcome: |
+  A vertical 1080x1920 .kdenlive project that uses a span of about 10 s of the video filling the frame without bars, with the title 'Ruta por la sierra' at the top at the beginning, and an exported vertical 1080x1920 MP4 of about 10 s.
+context:
+  scaffold_script: place-files.sh

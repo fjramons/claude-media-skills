@@ -1,0 +1,30 @@
+{
+  "name": "media-skills",
+  "version": "0.1.1",
+  "description": "Work with local media tools from Claude Code: Inkscape (sandboxed SVG), Blender (live and headless renders), Kdenlive (montage and export), voice-over (Piper/Kokoro TTS) and transcription (faster-whisper). Linux; macOS experimental.",
+  "author": {
+    "name": "claude-media-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "inkscape",
+    "blender",
+    "kdenlive",
+    "svg",
+    "video-editing",
+    "tts",
+    "voiceover",
+    "transcription",
+    "whisper"
+  ],
+  "network": {
+    "hosts": [
+      "huggingface.co",
+      "cdn-lfs.huggingface.co",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "github.com",
+      "objects.githubusercontent.com"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+# media-skills
+
+Claude Code plugin with five skills for local media work: **inkscape** (sandboxed SVG creation,
+tracing and export, plus live editing), **blender** (live via the MCP add-on and headless renders,
+including unattended overnight renders), **kdenlive** (footage analysis, editable projects,
+exports for YouTube, shorts, archive and messaging), **voiceover** (local text-to-speech with Piper
+and Kokoro) and **transcribe** (local faster-whisper transcription with subtitles).
+
+Linux is supported; macOS is experimental. On first use each skill checks your system and guides
+the setup without installing anything unasked. Full documentation, requirements and configuration:
+see the repository README (`../../README.md`).
+
+Install:
+
+```
+/plugin marketplace add fjramons/claude-media-skills
+/plugin install media-skills@claude-media-skills
+```

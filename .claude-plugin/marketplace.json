@@ -1,0 +1,14 @@
+{
+  "name": "claude-media-skills",
+  "description": "Media production skills for Claude Code: Inkscape, Blender, Kdenlive, voice-over (TTS) and transcription, sandboxed and adapted to Linux and macOS.",
+  "owner": { "name": "claude-media-skills contributors" },
+  "plugins": [
+    {
+      "name": "media-skills",
+      "source": "./plugins/media-skills",
+      "description": "Inkscape, Blender, Kdenlive, voice-over and transcription skills.",
+      "category": "media",
+      "tags": ["inkscape", "blender", "kdenlive", "svg", "video", "tts", "transcription"]
+    }
+  ]
+}

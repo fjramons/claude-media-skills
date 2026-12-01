@@ -1,0 +1,82 @@
+[
+ {
+  "query": "¿qué dice este audio? lo tengo en ~/Descargas/nota-voz.ogg",
+  "should_trigger": true
+ },
+ {
+  "query": "sácame los subtítulos en srt de la charla grabada charla-meetup.mp4",
+  "should_trigger": true
+ },
+ {
+  "query": "resúmeme la reunión que grabé esta mañana (reunion.m4a) y hazme un acta con los acuerdos",
+  "should_trigger": true
+ },
+ {
+  "query": "transcribe esta entrevista en inglés y dime los puntos clave",
+  "should_trigger": true
+ },
+ {
+  "query": "necesito el texto de todo lo que se dice en el podcast episodio-12.mp3 para publicarlo en el blog",
+  "should_trigger": true
+ },
+ {
+  "query": "léeme este documento en voz alta",
+  "should_trigger": false
+ },
+ {
+  "query": "pon los subtítulos que ya tengo en subs.srt en el vídeo y expórtalo",
+  "should_trigger": false
+ },
+ {
+  "query": "traduce este srt del inglés al español",
+  "should_trigger": false
+ },
+ {
+  "query": "¿qué modelo de whisper es mejor para español, medium o large?",
+  "should_trigger": false
+ },
+ {
+  "query": "corta los silencios largos del vídeo de la charla",
+  "should_trigger": false
+ },
+ {
+  "query": "what does this audio say? it's in ~/Downloads/voice-note.ogg",
+  "should_trigger": true
+ },
+ {
+  "query": "get me srt subtitles for the recorded talk meetup-talk.mp4",
+  "should_trigger": true
+ },
+ {
+  "query": "summarise the meeting I recorded this morning (meeting.m4a) and write minutes with the decisions",
+  "should_trigger": true
+ },
+ {
+  "query": "I have 6 lecture recordings in ~/lectures, transcribe them all and give me a study summary per lecture",
+  "should_trigger": true
+ },
+ {
+  "query": "I need a transcript of podcast episode-12.mp3 to publish on the blog",
+  "should_trigger": true
+ },
+ {
+  "query": "read this document out loud to me",
+  "should_trigger": false
+ },
+ {
+  "query": "burn the subtitles I already have in subs.srt into the video and export it",
+  "should_trigger": false
+ },
+ {
+  "query": "translate this srt from English to Spanish",
+  "should_trigger": false
+ },
+ {
+  "query": "write a python function using the openai api to transcribe uploads in my flask app",
+  "should_trigger": false
+ },
+ {
+  "query": "cut the long silences out of the talk video",
+  "should_trigger": false
+ }
+]

@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Detect the local media environment and print one JSON object (stdout). No dependencies
+# beyond bash >= 3.2 and coreutils; works on Linux and macOS. Never installs anything.
+#
+#   env_detect            # full report
+#   env_detect APP        # only one app: inkscape | kdenlive | blender | melt
+#
+# Test hooks (used by selftest): ENV_DETECT_APPS_DIRS overrides the macOS app folders,
+# ENV_DETECT_HOME_APPS overrides the Linux AppImage folders. Fake binaries on PATH work too.
+set -uo pipefail
+export LC_ALL=C
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/portable.sh
+. "$HERE/lib/portable.sh"
+# shellcheck source=lib/config.sh
+. "$HERE/lib/config.sh"
+
+json_str() {  # escape for JSON
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/ }; s=${s//$'\n'/ }; s=${s//$'\r'/}
+  printf '"%s"' "$s"
+}
+jbool() { if "$@" >/dev/null 2>&1; then printf true; else printf false; fi; }
+
+OS=$(os_name)
+ARCH=$(uname -m 2>/dev/null || echo unknown)
+
+# --- app catalogue: name|flatpak id|mac bundle id|mac app name|binary names|mac binary rel path
+app_spec() {
+  case $1 in
+    inkscape) echo "org.inkscape.Inkscape|org.inkscape.Inkscape|Inkscape|inkscape|Contents/MacOS/inkscape" ;;
+    kdenlive) echo "org.kde.kdenlive|org.kde.Kdenlive|kdenlive|kdenlive|Contents/MacOS/kdenlive" ;;
+    blender)  echo "org.blender.Blender|org.blenderfoundation.blender|Blender|blender|Contents/MacOS/Blender" ;;
+    melt)     echo "|||melt|" ;;
+  esac
+}
+
+ver_of_bin() {  # best effort version from a binary
+  local b=$1 out
+  out=$("$b" --version 2>/dev/null | head -n 3 | tr '\n' ' ')
+  printf '%s' "$out" | grep -Eo '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1
+}
+
+mac_plist_version() {
+  local plist="$1/Contents/Info.plist"
+  [[ -f $plist ]] || return 0
+  if have defaults; then defaults read "$1/Contents/Info" CFBundleShortVersionString 2>/dev/null
+  else grep -A1 CFBundleShortVersionString "$plist" | tail -n 1 | sed -E 's/.*<string>([^<]*)<.*/\1/'; fi
+}
+
+# version_ge A B -> true if A >= B (numeric dotted)
+version_ge() {
+  local IFS=. i; local -a a b
+  read -r -a a <<< "${1:-0}"; read -r -a b <<< "${2:-0}"
+  for i in 0 1 2; do
+    local x=${a[i]:-0} y=${b[i]:-0}; x=${x//[!0-9]/}; y=${y//[!0-9]/}; x=${x:-0}; y=${y:-0}
+    if (( 10#$x > 10#$y )); then return 0; fi
+    if (( 10#$x < 10#$y )); then return 1; fi
+  done
+  return 0
+}
+
+# find_app NAME -> prints JSON object {found, kind, path, version, run, installs:[...]}
+find_app() {
+  local name=$1 spec fp bid mname bins relbin
+  spec=$(app_spec "$name"); IFS='|' read -r fp bid mname bins relbin <<< "$spec"
+  local -a kinds=() paths=() vers=() runs=()
+  add() { kinds+=("$1"); paths+=("$2"); vers+=("$3"); runs+=("$4"); }
+
+  if [[ $OS == linux ]]; then
+    if [[ -n $fp ]] && have flatpak && flatpak info "$fp" >/dev/null 2>&1; then
+      local v; v=$(flatpak info "$fp" 2>/dev/null | awk -F': *' '/^ *Version:/{print $2; exit}')
+      add flatpak "$fp" "$v" "flatpak run $fp"
+    fi
+    local b p
+    for b in $bins; do
+      p=$(command -v "$b" 2>/dev/null) || continue
+      case $p in /snap/bin/*) add snap "$p" "$(ver_of_bin "$p")" "$p" ;; *) add native "$p" "$(ver_of_bin "$p")" "$p" ;; esac
+    done
+    [[ -x /snap/bin/$bins && " ${paths[*]-} " != *" /snap/bin/$bins "* ]] && add snap "/snap/bin/$bins" "$(ver_of_bin "/snap/bin/$bins")" "/snap/bin/$bins"
+    local d f
+    for d in ${ENV_DETECT_HOME_APPS:-"$HOME/Applications $HOME/.local/bin"}; do
+      for f in "$d"/*; do
+        [[ -f $f && -x $f ]] || continue
+        case "$(lower "$(basename "$f")")" in "$name"*.appimage) add appimage "$f" "$(basename "$f" | grep -Eo '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)" "$f" ;; esac
+      done
+    done
+  elif [[ $OS == macos ]]; then
+    local app seen=" "
+    if [[ -n $bid ]] && have mdfind && [[ -z ${ENV_DETECT_APPS_DIRS:-} ]]; then
+      while IFS= read -r app; do
+        [[ -n $app && -d $app && $seen != *" $app "* ]] || continue; seen="$seen$app "
+        add macapp "$app" "$(mac_plist_version "$app")" "$app/$relbin"
+      done < <(mdfind "kMDItemCFBundleIdentifier == '$bid'" 2>/dev/null)
+    fi
+    for d in ${ENV_DETECT_APPS_DIRS:-"/Applications $HOME/Applications"}; do
+      app="$d/$mname.app"
+      [[ -n $mname && -d $app && $seen != *" $app "* ]] || continue; seen="$seen$app "
+      add macapp "$app" "$(mac_plist_version "$app")" "$app/$relbin"
+    done
+    for b in $bins; do
+      p=$(command -v "$b" 2>/dev/null) || continue
+      add native "$p" "$(ver_of_bin "$p")" "$p"
+    done
+  fi
+
+  local n=${#kinds[@]} best=-1 i
+  for ((i = 0; i < n; i++)); do
+    if (( best < 0 )) || version_ge "${vers[i]}" "${vers[best]}" && [[ ${vers[i]} != "${vers[best]}" ]]; then best=$i; fi
+  done
+  printf '{"found": %s' "$( ((n > 0)) && echo true || echo false)"
+  if ((n > 0)); then
+    printf ', "kind": %s, "path": %s, "version": %s, "run": %s' "$(json_str "${kinds[best]}")" \
+      "$(json_str "${paths[best]}")" "$(json_str "${vers[best]}")" "$(json_str "${runs[best]}")"
+  fi
+  printf ', "installs": ['
+  for ((i = 0; i < n; i++)); do
+    ((i > 0)) && printf ', '
+    printf '{"kind": %s, "path": %s, "version": %s}' "$(json_str "${kinds[i]}")" "$(json_str "${paths[i]}")" "$(json_str "${vers[i]}")"
+  done
+  printf ']}'
+}
+
+gpu_json() {
+  local nv=false drv="" name="" cuda="" apple=false vaapi=false
+  if have nvidia-smi && nvidia-smi -L >/dev/null 2>&1; then
+    nv=true
+    drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n 1)
+    name=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1)
+    cuda=$(nvidia-smi 2>/dev/null | grep -Eo 'CUDA Version: *[0-9.]+' | grep -Eo '[0-9.]+$' | head -n 1)
+  fi
+  [[ $OS == macos && $ARCH == arm64 ]] && apple=true
+  [[ $OS == linux && -e /dev/dri/renderD128 ]] && vaapi=true
+  local best=cpu
+  if [[ $nv == true ]]; then best=nvidia; elif [[ $apple == true ]]; then best=apple; elif [[ $vaapi == true ]]; then best=vaapi; fi
+  printf '{"best": %s, "nvidia": {"present": %s, "name": %s, "driver": %s, "cuda_max": %s}, "apple_silicon": %s, "vaapi_device": %s}' \
+    "$(json_str $best)" $nv "$(json_str "$name")" "$(json_str "$drv")" "$(json_str "$cuda")" $apple $vaapi
+}
+
+tools_json() {
+  local t first=1
+  printf '{'
+  for t in uv ffmpeg ffprobe python3 gdbus bwrap sandbox-exec brew flatpak nvidia-smi exiftool; do
+    ((first)) || printf ', '; first=0
+    local p; p=$(command -v "$t" 2>/dev/null || true)
+    printf '%s: %s' "$(json_str "$t")" "$( [[ -n $p ]] && json_str "$p" || echo null)"
+  done
+  printf '}'
+}
+
+session_json() {
+  local disp=none dbus=false
+  if [[ $OS == macos ]]; then disp=macos
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then disp=wayland
+  elif [[ -n ${DISPLAY:-} ]]; then disp=x11; fi
+  [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} || -S ${XDG_RUNTIME_DIR:-/nonexistent}/bus ]] && dbus=true
+  local py_ok=true
+  # On a Mac without Command Line Tools, /usr/bin/python3 is a stub that pops up an installer.
+  if [[ $OS == macos ]] && [[ $(command -v python3 2>/dev/null) == /usr/bin/python3 ]] && have xcode-select && ! xcode-select -p >/dev/null 2>&1; then py_ok=false; fi
+  printf '{"display": %s, "dbus_session": %s, "python3_usable": %s, "bash_version": %s}' \
+    "$(json_str $disp)" $dbus $py_ok "$(json_str "${BASH_VERSION%%(*}")"
+}
+
+blender_mcp_json() {
+  local port; port=$(cfg BLENDER_MCP_PORT 9876)
+  local open=false
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then open=true; fi
+  printf '{"port": %s, "listening": %s}' "$port" $open
+}
+
+if [[ $OS == unsupported ]]; then
+  printf '{"os": %s, "arch": %s, "supported": false, "message": "Only Linux and macOS are supported (Windows/WSL is not)."}\n' \
+    "$(json_str "$(uname -s 2>/dev/null)")" "$(json_str "$ARCH")"
+  exit 3
+fi
+
+if [[ $# -gt 0 ]]; then
+  find_app "$1"; echo; exit 0
+fi
+
+printf '{"os": %s, "arch": %s, "supported": true, "macos_experimental": %s,\n' "$(json_str "$OS")" "$(json_str "$ARCH")" "$( [[ $OS == macos ]] && echo true || echo false)"
+printf ' "apps": {"inkscape": %s,\n  "kdenlive": %s,\n  "blender": %s,\n  "melt": %s},\n' "$(find_app inkscape)" "$(find_app kdenlive)" "$(find_app blender)" "$(find_app melt)"
+printf ' "gpu": %s,\n' "$(gpu_json)"
+printf ' "tools": %s,\n' "$(tools_json)"
+printf ' "session": %s,\n' "$(session_json)"
+printf ' "blender_mcp": %s,\n' "$(blender_mcp_json)"
+printf ' "config_file": %s, "config_exists": %s}\n' "$(json_str "$(media_config_file)")" "$( [[ -f $(media_config_file) ]] && echo true || echo false)"

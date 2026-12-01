@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: inkscape-vectorizar-logo-a-pdf
+expected_outcome: |
+  An SVG with the traced logo (paths, without the embedded bitmap) and a vector PDF generated from it, visually reviewed.
+context:
+  scaffold_script: place-files.sh

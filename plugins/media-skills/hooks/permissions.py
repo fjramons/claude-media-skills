@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: auto-approve a few READ-ONLY commands of this plugin.
+
+Allowed without a prompt (exact shape, single command, no shell operators):
+  python3 -I <plugin>/skills/inkscape/scripts/inklive.py ping
+  python3 -I <plugin>/skills/inkscape/scripts/inklive.py inspect <category> [--id X]
+  <plugin>/skills/inkscape/scripts/ink.sh check
+  <plugin>/scripts/env_detect [app]
+  <plugin>/scripts/media-config path|show|get KEY [DEFAULT]|setup-status SKILL|learnings-path
+
+Everything else (inklive edit/action/export/open, installs, renders...) gets no decision
+from this hook, so Claude Code's normal permission flow applies. A user's deny/ask rules
+always win over this hook.
+"""
+import json
+import os
+import shlex
+import sys
+
+OPERATORS = set(";&|`<>\n\r") | {"$("}
+
+
+def real(p: str) -> str:
+    return os.path.realpath(os.path.expanduser(p))
+
+
+def decide(cmd: str, root: str) -> str | None:
+    if any(op in cmd for op in OPERATORS):
+        return None
+    try:
+        argv = shlex.split(cmd)
+    except ValueError:
+        return None
+    if not argv:
+        return None
+    inklive = real(os.path.join(root, "skills/inkscape/scripts/inklive.py"))
+    ink = real(os.path.join(root, "skills/inkscape/scripts/ink.sh"))
+    env_detect = real(os.path.join(root, "scripts/env_detect"))
+    media_config = real(os.path.join(root, "scripts/media-config"))
+
+    if argv[:2] in (["python3", "-I"],) and len(argv) >= 4 and real(argv[2]) == inklive:
+        sub = argv[3:]
+        if sub == ["ping"]:
+            return "inklive ping is read-only"
+        if sub[0] == "inspect" and len(sub) in (2, 4) and sub[1] in (
+                "selection", "layers", "defs", "view", "pages", "element"):
+            if len(sub) == 2 or sub[2] == "--id":
+                return "inklive inspect is read-only"
+        return None
+    first = real(argv[0])
+    if first == ink and argv[1:] == ["check"]:
+        return "ink.sh check is read-only"
+    if first == env_detect and len(argv) <= 2:
+        return "env_detect is read-only"
+    if first == media_config and len(argv) >= 2:
+        sub = argv[1:]
+        if sub in (["path"], ["show"], ["learnings-path"]) or (sub[0] == "get" and len(sub) in (2, 3)) \
+                or (sub[0] == "setup-status" and len(sub) == 2):
+            return "media-config read-only query"
+    return None
+
+
+def main() -> int:
+    root = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("CLAUDE_PLUGIN_ROOT", "")
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if data.get("tool_name") != "Bash" or not root:
+        return 0
+    reason = decide(str((data.get("tool_input") or {}).get("command", "")).strip(), root)
+    if reason:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "permissionDecisionReason": f"media-skills: {reason}"}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: inkscape-thumbnail-english
+expected_outcome: |
+  A 1280x720 PNG thumbnail with 'Mountain Trail - Episode 3' in big bold, legible letters fully inside the frame on a dark blue gradient, exported with text converted to paths or rasterized so fonts do not matter, using sandboxed Inkscape.

@@ -1,0 +1,122 @@
+[
+ {
+  "query": "tengo que hacer el rótulo de entrada para el short de la ruta del Cares, algo tipo 'Ruta del Cares' arriba y '12 km · 5 h' debajo, que quede bien en vertical",
+  "should_trigger": true
+ },
+ {
+  "query": "me han pasado el logo de la asociación de vecinos en jpg pixelado (está en ~/Descargas/logo_avv.jpg), ¿me lo puedes pasar a vectorial? es para imprimir unas lonas grandes",
+  "should_trigger": true
+ },
+ {
+  "query": "convierte a curvas los textos de ~/shared/imprenta/cartel-fiestas.svg que la imprenta dice que no tiene la Montserrat",
+  "should_trigger": true
+ },
+ {
+  "query": "en el inkscape que tengo abierto hay tres iconos seleccionados, repártelos con la misma separación y ponlos todos en azul #1d3557",
+  "should_trigger": true
+ },
+ {
+  "query": "necesito la miniatura de youtube para el vídeo de migración de kubernetes entre clouds, 1280x720, título grande a la izquierda y el timón de k8s a la derecha",
+  "should_trigger": true
+ },
+ {
+  "query": "me he bajado un pack de iconos svg de una web cualquiera (lo tengo descomprimido en ~/Descargas/iconos-gratis), antes de usarlos quiero estar seguro de que no llevan nada raro",
+  "should_trigger": true
+ },
+ {
+  "query": "quiero extruir en blender el logo del canal pero el svg tiene textos, trazos y degradados y blender lo importa fatal, prepáramelo para que entre bien",
+  "should_trigger": true
+ },
+ {
+  "query": "hazme un favicon: una casita con chimenea, estilo plano, dos colores, que se vea bien a 32px y a 512",
+  "should_trigger": true
+ },
+ {
+  "query": "pásame ~/tmp/plano-local.svg a pdf y a eps, que la gestoría lo pide así",
+  "should_trigger": true
+ },
+ {
+  "query": "en casa.svg une el tejado y el cuerpo en una sola forma y luego quita el hueco de la puerta restándolo",
+  "should_trigger": true
+ },
+ {
+  "query": "quítale el fondo a esta foto de producto ~/Descargas/taza.jpg y déjamela en png transparente para la tienda",
+  "should_trigger": false
+ },
+ {
+  "query": "hazme un gráfico de barras con los gastos mensuales de cuentas.csv, columnas mes e importe",
+  "should_trigger": false
+ },
+ {
+  "query": "dibújame un diagrama de arquitectura del clúster: los tres nodos, el ingress, los servicios y la base de datos, con el flujo de una petición",
+  "should_trigger": false
+ },
+ {
+  "query": "en el proyecto de kdenlive del short el título sale demasiado pronto, retrásalo 2 segundos y que dure hasta el segundo 6",
+  "should_trigger": false
+ },
+ {
+  "query": "el logo.svg se ve enorme en móvil en mi web; tengo <img class=\"logo\" src=\"logo.svg\"> y en el css .logo {width:100%}, ¿cómo lo arreglo?",
+  "should_trigger": false
+ },
+ {
+  "query": "en blender importa ~/shared/logos/logo-plano.svg (ya está todo en trazados), extrúyelo 2 mm con un bisel suave y ponle material metálico",
+  "should_trigger": false
+ },
+ {
+  "query": "comprime las fotos jpg de la boda que están en ~/shared/fotos/boda para que ocupen menos de 500KB cada una",
+  "should_trigger": false
+ },
+ {
+  "query": "escríbeme un componente React con tailwind que muestre un spinner svg animado mientras carga la lista",
+  "should_trigger": false
+ },
+ {
+  "query": "¿qué diferencia hay entre Inkscape e Illustrator para alguien que empieza? no quiero pagar suscripción",
+  "should_trigger": false
+ },
+ {
+  "query": "saca el texto de la factura escaneada ~/Descargas/factura-luz.pdf y dime el importe y la fecha de vencimiento",
+  "should_trigger": false
+ },
+ {
+  "query": "I need an intro title card for my vertical short about the Cares trail: 'Cares Trail' big on top and '12 km · 5 h' underneath, transparent background",
+  "should_trigger": true
+ },
+ {
+  "query": "the client sent their logo as a blurry 300px jpg (~/Downloads/acme-logo.jpg). can you turn it into a proper vector so the print shop can make a banner?",
+  "should_trigger": true
+ },
+ {
+  "query": "convert all the text in poster.svg to outlines, the print shop says they don't have Montserrat",
+  "should_trigger": true
+ },
+ {
+  "query": "in the Inkscape window I have open there are three icons selected - distribute them evenly and make them all #1d3557",
+  "should_trigger": true
+ },
+ {
+  "query": "I downloaded a pack of free svg icons from some random website, before I use them in my app I want to make sure they don't contain anything nasty",
+  "should_trigger": true
+ },
+ {
+  "query": "remove the background from this product photo ~/Downloads/mug.jpg and give me a transparent png for the shop",
+  "should_trigger": false
+ },
+ {
+  "query": "make me a bar chart of monthly expenses from expenses.csv, columns month and amount",
+  "should_trigger": false
+ },
+ {
+  "query": "my logo.svg renders huge on mobile; I have <img class='logo' src='logo.svg'> and .logo {width:100%} in css. how do I fix it?",
+  "should_trigger": false
+ },
+ {
+  "query": "in blender import logos/flat-logo.svg (everything is already paths), extrude it 2mm with a soft bevel and give it a metallic material",
+  "should_trigger": false
+ },
+ {
+  "query": "what's the difference between Inkscape and Illustrator for a beginner who doesn't want a subscription?",
+  "should_trigger": false
+ }
+]

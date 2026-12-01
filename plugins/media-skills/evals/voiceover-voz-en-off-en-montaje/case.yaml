@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: voiceover-voz-en-off-en-montaje
+expected_outcome: |
+  A .kdenlive project with the user's clips and music plus two voice-overs generated with the default Spanish voice, placed at the start and after the shot change, with the music ducked while the voice plays; MP4 export for YouTube with the voice audible.
+context:
+  scaffold_script: place-files.sh

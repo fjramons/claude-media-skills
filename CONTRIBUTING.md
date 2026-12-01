@@ -1,0 +1,32 @@
+# Contributing
+
+These skills are meant to **improve with use**. Each skill tells Claude to notice lessons while
+working (a correction, a workaround, a new application quirk, a missed trigger), finish the task,
+and then propose the improvement (`plugins/media-skills/references/common.md` §4).
+
+## Flow for every change
+
+1. **Edit the source**, never an installed copy. With a git-hosted marketplace Claude Code keeps a
+   copy under `~/.claude/plugins/cache/`; changes there are lost on the next update.
+2. If you work with Claude, have it load the `skill-creator` skill before touching a `SKILL.md`.
+3. Follow [`docs/CONTRACT.md`](docs/CONTRACT.md) (portability, configuration, messages, evals).
+4. **Add a test that protects the change**: an eval case or grader in
+   `plugins/media-skills/evals/`, a phrase in the activation test set, or a check in
+   `plugins/media-skills/scripts/selftest`.
+5. Bump `version` in `plugins/media-skills/.claude-plugin/plugin.json` (semver) and add an entry to
+   [`CHANGELOG.md`](CHANGELOG.md). Several small lessons can go into one version.
+6. Run, and keep green:
+   - `plugins/media-skills/scripts/selftest`
+   - `claude plugin validate . --strict`
+   - `tests/privacy_scan.sh` (no personal paths, names or metadata)
+   - the evals of the skill you touched (`cd plugins/media-skills && claude plugin eval --case '<skill>-*'`)
+7. Reload: `/reload-plugins` for a local marketplace or `--plugin-dir`; for a git marketplace,
+   `/plugin marketplace update` and `/plugin update media-skills@claude-media-skills`.
+8. Open a pull request.
+
+## Generalise before committing
+
+Lessons come from real use and often contain personal details. Before they go into the repository,
+remove names, personal paths and one-off details; express folders with `MEDIA_SCRATCH_DIR`,
+`MEDIA_KEEP_DIR` or "the project folder". Personal preferences belong in the user's
+`config.env` / `voices.json`, not in the skills.

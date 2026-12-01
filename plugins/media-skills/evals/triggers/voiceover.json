@@ -1,0 +1,82 @@
+[
+ {
+  "query": "léeme el acta de la reunión de ayer (acta-2026-11-30.md) que quiero escucharla en el coche",
+  "should_trigger": true
+ },
+ {
+  "query": "ponle una voz en off a este montaje con el guion que te paso, voz de hombre en español",
+  "should_trigger": true
+ },
+ {
+  "query": "pasa a audio este capítulo de mis apuntes en markdown para escucharlo mientras corro",
+  "should_trigger": true
+ },
+ {
+  "query": "genérame un audio de prueba en inglés de unos 30 segundos con un texto conocido para probar la transcripción",
+  "should_trigger": true
+ },
+ {
+  "query": "quiero una locución más natural para el vídeo de presentación, la voz de antes sonaba muy robótica",
+  "should_trigger": true
+ },
+ {
+  "query": "¿qué dice esta nota de voz que me han mandado por WhatsApp?",
+  "should_trigger": false
+ },
+ {
+  "query": "sácame los subtítulos de este vídeo",
+  "should_trigger": false
+ },
+ {
+  "query": "baja el volumen de la música en el montaje cuando hablo yo",
+  "should_trigger": false
+ },
+ {
+  "query": "¿cómo configuro el lector de pantalla de Ubuntu para que lea las ventanas?",
+  "should_trigger": false
+ },
+ {
+  "query": "traduce este guion al inglés",
+  "should_trigger": false
+ },
+ {
+  "query": "read yesterday's meeting minutes (minutes-2026-11-30.md) out loud to me, I want to listen in the car",
+  "should_trigger": true
+ },
+ {
+  "query": "add a voice-over to this montage with the script I'm pasting, male voice",
+  "should_trigger": true
+ },
+ {
+  "query": "turn this chapter of my markdown notes into audio so I can listen while running",
+  "should_trigger": true
+ },
+ {
+  "query": "make me an audiobook-style mp3 of this short story, female voice, a bit slower than normal",
+  "should_trigger": true
+ },
+ {
+  "query": "the previous narration sounded robotic, can you redo it with a more natural voice?",
+  "should_trigger": true
+ },
+ {
+  "query": "what does this voice note someone sent me say?",
+  "should_trigger": false
+ },
+ {
+  "query": "generate subtitles for this video",
+  "should_trigger": false
+ },
+ {
+  "query": "lower the background music in the montage while I'm talking",
+  "should_trigger": false
+ },
+ {
+  "query": "how do I set up the screen reader in Ubuntu?",
+  "should_trigger": false
+ },
+ {
+  "query": "translate this script into Spanish",
+  "should_trigger": false
+ }
+]

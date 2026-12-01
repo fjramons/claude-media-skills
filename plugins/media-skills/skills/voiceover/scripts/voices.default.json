@@ -1,0 +1,15 @@
+{
+ "_help": "Neutral plugin defaults (read-only). Voice format: 'piper:<voice>[#speaker]' or 'kokoro:<voice>'. Groups are <language>_<M|F>. 'default' is used when no other voice is given. User preferences (favourites, voices tried and not chosen, changed defaults) live in <config dir>/voices.json, written by --remember; a project can override defaults with <project>/voices.json.",
+ "default": {
+  "es_M": "piper:es_ES-davefx-medium",
+  "es_F": "piper:es_ES-sharvard-medium#1",
+  "en_M": "piper:en_US-joe-medium",
+  "en_F": "piper:en_US-ljspeech-high"
+ },
+ "favourites": {
+  "es_M": [],
+  "es_F": [],
+  "en_M": [],
+  "en_F": []
+ }
+}
