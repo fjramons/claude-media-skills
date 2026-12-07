@@ -32,6 +32,18 @@ if sec core; then
   arr=(); read_lines arr printf 'a b\nc\n'; [[ ${#arr[@]} -eq 2 && ${arr[0]} == "a b" ]] && ok "portable.read_lines" || ko "portable.read_lines" "${arr[*]-}"
   pid=$(detach "$TMP/detach.log" sh -c 'echo detached'); sleep 0.5
   [[ -n $pid && $(cat "$TMP/detach.log") == detached ]] && ok "portable.detach" || ko "portable.detach" "pid=$pid"
+  # privacy scan of another folder (an installed copy): only in the repository, not in an install
+  PS="$PLUGIN/../../tests/privacy_scan.sh"
+  if [[ -f $PS ]]; then
+    mkdir -p "$TMP/pscan"; echo "nothing personal" > "$TMP/pscan/clean.txt"
+    clean=$(PRIVACY_SCAN_ROOT="$TMP/pscan" bash "$PS" 2>&1); c1=$?
+    printf 'see ~/%s%s/x\n' Drop box > "$TMP/pscan/leak.txt"   # split so this file passes the scan
+    PRIVACY_SCAN_ROOT="$TMP/pscan" bash "$PS" >/dev/null 2>&1; c2=$?
+    [[ $c1 -eq 0 && $clean == *PRIVACY_SCAN_OK* && $c2 -eq 1 ]] && ok "privacy.scan-root" \
+      || ko "privacy.scan-root" "clean=$c1 leak=$c2"
+  else
+    sk "privacy.scan-root" "tests/privacy_scan.sh only exists in the repository"
+  fi
 fi
 
 # ------------------------------------------------------------------ config

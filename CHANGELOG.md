@@ -2,6 +2,15 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.1.2] - unreleased
+
+### repository
+- `tests/privacy_scan.sh` can scan another folder with `PRIVACY_SCAN_ROOT=/path`, so an installed
+  copy (for example the one Claude Code clones from GitHub) is checked the same way as the
+  repository. Same behaviour as in claude-office-skills.
+- Tests: `selftest` checks that a scan of another folder passes when it is clean and fails when it
+  holds a personal path (skipped in an installed copy, which has no `tests/`).
+
 ## [0.1.1] - unreleased
 
 ### inkscape

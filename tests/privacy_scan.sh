@@ -3,8 +3,9 @@
 #   tests/privacy_scan.sh [EXTRA_PATTERN...]
 # Extra patterns (your user name, real name, e-mail, host name) are passed on the command line so
 # they never have to be written into the repository. Exit 1 if anything is found.
+# Can also scan an installed copy: PRIVACY_SCAN_ROOT=/path/to/copy tests/privacy_scan.sh
 set -uo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="${PRIVACY_SCAN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT" || exit 2
 found=0
 pats=(-e '/home/[a-z]' -e '/Users/[a-z]' -e '/data/' -e 'Dropbox' -e 'bash_aliases' -e '~/\.claude/skills'
