@@ -1,6 +1,6 @@
 ---
 name: voiceover
-description: Local text-to-speech for voice-over, narration and reading documents aloud, in Spanish, English and other languages, with Piper (CPU) and, on demand, Kokoro (GPU, more natural). Use it whenever the user says "read this to me", "turn this into audio", "I want to listen to this document/minutes/summary", asks for a voice-over, narration, an audiobook or a voice for a script, or when a video needs narration (Kdenlive edits, Blender videos or animations), even without saying "TTS" or "synthetic voice" - e.g. "léeme esto", "pásalo a audio", "ponle voz en off", "quiero escuchar estas minutas", "narra este guion". Saves MP3/WAV next to the original with per-sentence timings. Also use it to make test audio with known text for the `transcribe` skill.
+description: Local text-to-speech for voice-over, narration and reading documents aloud, in Spanish, English and other languages, with Piper (CPU) and, on demand, Kokoro (GPU, more natural). Use it whenever the user says "read this to me", "turn this into audio", "I want to listen to this document/minutes/summary", asks for a voice-over, narration, an audiobook or a voice for a script, or when a video needs narration (Kdenlive edits, Blender videos or animations), even without saying "TTS" or "synthetic voice" - e.g. "léeme esto", "pásalo a audio", "ponle voz en off", "quiero escuchar estas minutas", "narra este guion". Saves MP3/WAV next to the original with per-sentence timings. Also use it when a synthetic voice mispronounces a word or acronym and the user wants it fixed for the future - e.g. "lo pronuncia mal", "Kubernetes suena raro". Also use it to make test audio with known text for the `transcribe` skill.
 ---
 
 # Voice-over: local text to speech
@@ -33,12 +33,14 @@ uv run "$V" --list                                           # default, favourit
 | `--format wav\|mp3\|opus` | Default: MP3 for documents; with `--text`, whatever the `--output` extension says. |
 | `--project DIR` | Folder with its own `voices.json` that changes the default voices for that project only. If omitted, the output folder is searched. |
 | `--sentence-pause S` / `--paragraph-pause S` | Pauses, 0.3 s and 0.7 s by default. |
+| `--no-pronunciations` | Ignore the pronunciation dictionaries for this run (see "Pronouncing acronyms and technical terms"). |
 | `--keep-old` / `--force` | If the output exists the script stops (exit 3). `--keep-old` renames the previous version to `_OLD` (preferred); `--force` overwrites. Ask before using `--force`. |
 
 Output:
 - mono 48 kHz audio normalised to **-16 LUFS**, which fits music and clips without retouching;
 - `<output>.sentences.json` with `start`, `end` and `text` of each sentence, useful to sync
-  subtitles, cuts or scenes;
+  subtitles, cuts or scenes (always the original spelling, and `pronunciations` with the
+  respellings applied to the audio);
 - a final line `RESULT_OK {json}` with the path, duration and voice.
 
 Markdown is cleaned: headings, links, code, tables (each row is read as one sentence) and
@@ -133,25 +135,48 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/transcribe/scripts/wer.py" text.sentences.
 Reference measurement: WER 3.9 % in Spanish (51-word minutes) and 0 % in English, with the
 default voices and `large-v3-turbo`.
 
-## Pronouncing acronyms and technical terms (Piper)
-Piper reads some acronyms as a word and mangles compounds it does not know. Cases tested with
-`en_US-ryan-high`:
+## Pronouncing acronyms and technical terms
+Voices read some acronyms as a word, mangle compounds they do not know, or read an English
+term with English vowels inside a Spanish sentence. The fix is to **respell the word in the
+audio only**. Cases tested:
 
-| In the script | Heard | Write in the text to voice |
-|---|---|---|
-| AKS | "axe" | `A-K-S` (EKS and GKE were fine) |
-| cutover | "queued over" | `cut-over` |
+| Engine | In the script | Heard | Respelling |
+|---|---|---|---|
+| Piper (`en_US-ryan-high`) | AKS | "axe" | `A-K-S` (EKS and GKE were fine) |
+| Piper (`en_US-ryan-high`) | cutover | "queued over" | `cut-over` |
+| expressive LLM-based TTS, Spanish | Kubernetes | /kubernetis/ | `Kubernétes` (a written accent pushes Spanish vowels) |
 
-- **Before voicing a technical script**, look for acronyms and jargon and test the doubtful ones.
-  Voice each variant into a separate WAV and transcribe **each one separately**. If you
-  concatenate them, Whisper skips short sentences and you cannot tell which is which.
+**Pronunciation dictionary.** Respellings that will be needed again go in a dictionary, so every
+later voice-over gets them without anyone remembering:
+```bash
+uv run "$V" --remember-pronunciation es Kubernetes "Kubernétes"          # every engine
+uv run "$V" --remember-pronunciation en AKS A-K-S piper                  # only for Piper voices
+```
+- It is written to the user's config folder (`pronunciations.json`, path in `--list`), never to the
+  plugin. A `<project>/pronunciations.json` with the same layout adds or overrides words for one
+  project.
+- Whole words, case-sensitive, per language; an entry can be per engine (`piper`, `kokoro`…,
+  `*` for any other), because one voice may need a respelling that another does not.
+- The script respells only what is sent to the voice: `.sentences.json`, subtitles and keyword
+  searches keep the normal spelling (it lists what it applied under `pronunciations`).
+- Save a respelling **when the user confirms by ear** that it sounds right. If only one engine
+  mispronounces the word, save it for that engine.
+
+**Finding the right respelling.**
+- **Before voicing a technical script**, look for acronyms and jargon not yet in the dictionary
+  and test the doubtful ones. Voice each variant into a separate WAV in
+  `MEDIA_SCRATCH_DIR/YYYYMMDD …` and transcribe **each one separately**. If you concatenate them,
+  Whisper skips short sentences and you cannot tell which is which.
+- **Transcription cannot judge vowels.** Whisper writes the known word whatever the vowel quality
+  (every Kubernetes variant came back as "Kubernetes"). Use it to check the word is still
+  understood; let the user choose by ear among the variants that pass (written accent, `C` for
+  `K`, hyphenated, syllables).
 - **Do not mistake Whisper errors for voice errors.** "Velero" came out as "Valero" or "Bolero"
   because Whisper does not know the word; with `--prompt "Velero, Kopia"` the same voice is
   transcribed correctly. Try `--prompt` before changing how something is spelt.
-- **Respelt text goes to the audio only.** After voicing, restore the normal spelling in the
-  `text` of each sentence in `.sentences.json`: the timings do not change. That way subtitles and
-  keyword searches keep working (for example Blender scripts that sync animations to words of
-  the voice). The visible script stays as it was.
+- The visible script stays as it was. If you respell by hand instead of using the dictionary,
+  restore the normal spelling in the `text` of each sentence in `.sentences.json` (timings do not
+  change), so subtitles and Blender scripts synced to words keep working.
 
 ## Where to save
 - **Documents:** the audio goes next to the original with the same name, wherever it is

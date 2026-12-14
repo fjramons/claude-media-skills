@@ -78,5 +78,13 @@
  {
   "query": "translate this script into Spanish",
   "should_trigger": false
+ },
+ {
+  "query": "la locución que me hiciste ayer dice 'kubernetis' en vez de kubernetes, arréglalo para que en los próximos vídeos lo diga bien",
+  "should_trigger": true
+ },
+ {
+  "query": "the narration keeps saying 'axe' for AKS, make the voice spell it out from now on in every voice-over",
+  "should_trigger": true
  }
 ]

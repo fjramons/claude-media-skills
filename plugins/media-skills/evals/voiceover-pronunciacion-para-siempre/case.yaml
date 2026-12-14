@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: voiceover-pronunciacion-para-siempre
+expected_outcome: |
+  The user's respelling of "kubectl" is saved once in the user's pronunciation dictionary (user config folder, not the plugin), the script is voiced with the default Spanish voice using it, and the .sentences.json keeps the normal spelling "kubectl".

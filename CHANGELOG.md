@@ -2,6 +2,22 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.2.0] - unreleased
+
+### voiceover
+- Pronunciation dictionary: `--remember-pronunciation LANG WORD SPELLING [ENGINE]` saves a
+  respelling in the user's `pronunciations.json` (config folder; a project `pronunciations.json`
+  can add or override words). Whole words, case-sensitive, per language and optionally per engine.
+  Only the audio changes: `.sentences.json` keeps the original text and lists the respellings
+  applied under `pronunciations` (also in `RESULT_OK`). `--no-pronunciations` skips them; `--list`
+  shows them. Found while using the skill: an English term in a Spanish script was read with
+  English vowels, and respellings had to be remembered by hand on every voice-over.
+- SKILL.md: the pronunciation section is no longer Piper-only, explains that transcription
+  cannot judge vowel quality (the user chooses by ear), and adds a trigger for "it mispronounces X".
+- Tests: `selftest` checks that respellings are written to the user config (also from a read-only
+  plugin copy), reach only the audio, respect the engine and can be disabled; new eval case
+  `voiceover-pronunciacion-para-siempre`; two activation phrases.
+
 ## [0.1.2] - unreleased
 
 ### repository

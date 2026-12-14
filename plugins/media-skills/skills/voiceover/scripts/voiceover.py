@@ -9,6 +9,7 @@
   uv run voiceover.py --text "Hello..." --output f.wav   # a sentence or a script
   uv run voiceover.py --list                             # default, favourite and installed voices
   uv run voiceover.py --remember en_F kokoro:af_heart    # add a voice to the user's favourites
+  uv run voiceover.py --remember-pronunciation es AKS A-K-S [ENGINE]   # respell a word in the audio
   uv run voiceover.py --clean                            # delete extra voices and Kokoro
   uv run voiceover.py --check                            # environment status, last line STATUS ...
 
@@ -17,6 +18,8 @@ Voices: M, F, piper:<voice>[#speaker] or kokoro:<voice>. Resolution order:
 (<config dir>/voices.json) > plugin defaults (voices.default.json, read-only).
 Output: WAV/MP3/Opus, mono 48 kHz, normalised to -16 LUFS, plus <base>.sentences.json with the
 start and end of every sentence. Last line: RESULT_OK {json}.
+Pronunciations: <config dir>/pronunciations.json < <project>/pronunciations.json respell whole
+words in the audio only (per language, optionally per engine); .sentences.json keeps the text.
 Exit codes: 0 ok, 1 failed, 2 usage, 3 needs a user decision (overwrite, Kokoro download),
 5 a required tool (ffmpeg, uv) is missing.
 """
@@ -183,6 +186,76 @@ def resolve_voice(arg, language, cfg):
     return cfg["default"][group]
 
 
+# ------------------------------------------------------------------ pronunciations
+USER_PRON = mediaconfig.config_dir() / "pronunciations.json"   # user respellings (--remember-pronunciation)
+PRON_HELP = ("Respellings for the voiceover skill, per language: {\"es\": {\"WORD\": \"SPELLING\"}} for every engine, "
+             "or {\"es\": {\"WORD\": {\"drama\": \"SPELLING\", \"*\": \"SPELLING\"}}} per engine ('*' = any other). "
+             "Whole words, case-sensitive. Only the audio changes: .sentences.json keeps the original text.")
+
+
+def load_pronunciations(project=None):
+    """User pronunciations.json < project pronunciations.json, merged per language and word."""
+    merged = {}
+    sources = [USER_PRON] + ([Path(project) / "pronunciations.json"] if project else [])
+    for p in sources:
+        data = _read_json(p)
+        if data and p != USER_PRON:
+            warn(f"project pronunciations: {p}")
+        for lang, words in data.items():
+            if lang.startswith("_") or not isinstance(words, dict):
+                continue
+            for w, v in words.items():
+                if isinstance(v, (str, dict)) and w and not w.startswith("_"):
+                    merged.setdefault(lang.lower(), {})[w] = v
+    return merged
+
+
+def pronunciation_rules(prons, language, engine):
+    """[(compiled regex, word, spelling)] for this language and engine, longest words first."""
+    rules = []
+    for w, v in prons.get(language, {}).items():
+        s = v if isinstance(v, str) else v.get(engine, v.get("*"))
+        if isinstance(s, str) and s and s != w:
+            rules.append((re.compile(r"(?<!\w)" + re.escape(w) + r"(?!\w)"), w, s))
+    return sorted(rules, key=lambda r: -len(r[1]))
+
+
+def respell(sentence, rules, used):
+    for rx, w, s in rules:
+        sentence, n = rx.subn(s, sentence)
+        if n:
+            used[w] = s
+    return sentence
+
+
+def remember_pronunciation(args):
+    if len(args) not in (3, 4):
+        fail("use --remember-pronunciation LANG WORD SPELLING [ENGINE]", 2)
+    lang, word, spelling = args[0].lower(), args[1], args[2]
+    engine = args[3] if len(args) == 4 else None
+    if not re.match(r"^[a-z]{2,3}$", lang):
+        fail("LANG must look like es, en, fr...", 2)
+    if engine is not None and not re.match(r"^(\*|[a-z][a-z0-9_-]*)$", engine):
+        fail("ENGINE must be an engine name (piper, kokoro...) or '*'", 2)
+    user = _read_json(USER_PRON)
+    user.setdefault("_help", PRON_HELP)
+    words = user.setdefault(lang, {})
+    if engine is None:
+        words[word] = spelling
+    else:
+        cur = words.get(word)
+        entry = dict(cur) if isinstance(cur, dict) else ({"*": cur} if isinstance(cur, str) else {})
+        entry[engine] = spelling
+        words[word] = entry
+    USER_PRON.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=USER_PRON.parent, prefix=".pronunciations.json.")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(user, ensure_ascii=False, indent=1) + "\n")
+    os.replace(tmp, USER_PRON)
+    print("RESULT_OK " + json.dumps({"language": lang, "word": word, "entry": words[word], "file": str(USER_PRON)},
+                                    ensure_ascii=False))
+
+
 def piper_voice(name):
     PIPER_DIR.mkdir(parents=True, exist_ok=True)
     onnx = PIPER_DIR / f"{name}.onnx"
@@ -297,6 +370,10 @@ def list_voices():
         print(f"  {g}: {', '.join(cfg['favourites'].get(g, [])) or '-'}")
     print(f"Tried and not chosen (offer only if asked for more): {len(cfg['tried_not_chosen'])}")
     print(f"User preferences file: {USER_VOICES}{'' if USER_VOICES.is_file() else ' (not created yet)'}")
+    prons = load_pronunciations()
+    print(f"Pronunciations file: {USER_PRON}{'' if USER_PRON.is_file() else ' (not created yet)'}")
+    for lang, words in sorted(prons.items()):
+        print(f"  {lang}: " + "; ".join(f"{w} -> {json.dumps(v, ensure_ascii=False)}" for w, v in words.items()))
     inst = sorted(p.stem for p in PIPER_DIR.glob("*.onnx"))
     print("Piper voices installed:", ", ".join(inst) or "-")
     print("Kokoro installed:", "yes" if KOKORO_MARK.exists() else f"no (installed on demand, {kokoro_size()})")
@@ -439,6 +516,9 @@ def main():
     ap.add_argument("--install-kokoro", action="store_true", help="allow installing Kokoro (large download, see --check)")
     ap.add_argument("--list", action="store_true", help="list default, favourite and installed voices")
     ap.add_argument("--remember", nargs=2, metavar=("GROUP", "VOICE"), help="add VOICE to the user's favourites for GROUP")
+    ap.add_argument("--remember-pronunciation", nargs="+", metavar="ARG",
+                    help="LANG WORD SPELLING [ENGINE]: respell WORD in the audio (user config)")
+    ap.add_argument("--no-pronunciations", action="store_true", help="ignore pronunciations.json for this run")
     ap.add_argument("--clean", action="store_true", help="keep only the default Piper voices and remove Kokoro")
     ap.add_argument("--check", action="store_true", help="environment status; last line STATUS ok|degraded|missing")
     a = ap.parse_args()
@@ -449,6 +529,8 @@ def main():
         return list_voices()
     if a.remember:
         return remember(*a.remember)
+    if a.remember_pronunciation:
+        return remember_pronunciation(a.remember_pronunciation)
     if a.clean:
         return clean()
     if not shutil.which("ffmpeg"):
@@ -491,24 +573,30 @@ def main():
     if not sentences:
         fail("no text to read")
     warn(f"{len(sentences)} sentences in {len(pars)} paragraphs | language {language} | voice {spec}")
+    rules = [] if a.no_pronunciations else pronunciation_rules(load_pronunciations(a.project or output.parent),
+                                                                language, engine)
+    used = {}
+    spoken = [respell(s, rules, used) for s in sentences]
+    if used:
+        warn("pronunciations applied: " + ", ".join(f"{w} -> {s}" for w, s in used.items()))
 
     t0 = time.time()
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".voiceover-") as td:
         tmp = Path(td)
         if engine == "piper":
-            sr = synth_piper(voice, sentences, a.speed, tmp)
+            sr = synth_piper(voice, spoken, a.speed, tmp)
         elif engine == "kokoro":
-            sr = synth_kokoro(voice, sentences, a.speed, tmp, a.install_kokoro)
+            sr = synth_kokoro(voice, spoken, a.speed, tmp, a.install_kokoro)
         else:
             fail(f"unknown engine: {engine}", 2)
-        pcm, timings = assemble(pars, tmp, sr, a.sentence_pause, a.paragraph_pause)
+        pcm, timings = assemble(pars, tmp, sr, a.sentence_pause, a.paragraph_pause)   # original text, not spoken
         export(pcm, sr, output, fmt)
     dur = len(pcm) / sr
     timings_json.write_text(json.dumps({"voice": spec, "language": language, "duration": round(dur, 3),
-                                        "sentences": timings}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                        "pronunciations": used, "sentences": timings}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("RESULT_OK " + json.dumps({"output": str(output), "sentences_json": str(timings_json), "voice": spec,
                                      "language": language, "duration_s": round(dur, 1), "sentences": len(sentences),
-                                     "seconds": round(time.time() - t0, 1)}, ensure_ascii=False))
+                                     "pronunciations": used, "seconds": round(time.time() - t0, 1)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
