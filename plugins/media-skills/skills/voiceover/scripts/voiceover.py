@@ -3,24 +3,27 @@
 # requires-python = ">=3.10,<3.13"
 # dependencies = ["piper-tts>=1.5,<2", "numpy>=1.24,<3"]
 # ///
-"""Text to speech (Spanish, English, ...) with Piper (CPU) or Kokoro (GPU when available, optional).
+"""Text to speech (Spanish, English, ...) with Piper (CPU), Kokoro (GPU when available, optional) or
+Fish Audio Drama 3 (expressive and cloned voices, user-installed via audio.cpp, optional).
 
   uv run voiceover.py FILE.md|.txt [options]             # document -> audio next to the original
   uv run voiceover.py --text "Hello..." --output f.wav   # a sentence or a script
   uv run voiceover.py --list                             # default, favourite and installed voices
   uv run voiceover.py --remember en_F kokoro:af_heart    # add a voice to the user's favourites
   uv run voiceover.py --remember-pronunciation es AKS A-K-S [ENGINE]   # respell a word in the audio
+  uv run voiceover.py --add-drama-voice NAME clip.wav "transcript"   # save a Drama 3 reference voice
   uv run voiceover.py --clean                            # delete extra voices and Kokoro
   uv run voiceover.py --check                            # environment status, last line STATUS ...
 
-Voices: M, F, piper:<voice>[#speaker] or kokoro:<voice>. Resolution order:
+Voices: M, F, piper:<voice>[#speaker], kokoro:<voice> or drama:<saved voice> (drama: alone = no
+reference, for samples only). Drama 3 paths come from config.env (VOICEOVER_DRAMA_*). Resolution order:
 --voice > project voices.json (--project or the output folder) > user voices.json
 (<config dir>/voices.json) > plugin defaults (voices.default.json, read-only).
 Output: WAV/MP3/Opus, mono 48 kHz, normalised to -16 LUFS, plus <base>.sentences.json with the
 start and end of every sentence. Last line: RESULT_OK {json}.
 Pronunciations: <config dir>/pronunciations.json < <project>/pronunciations.json respell whole
 words in the audio only (per language, optionally per engine); .sentences.json keeps the text.
-Exit codes: 0 ok, 1 failed, 2 usage, 3 needs a user decision (overwrite, Kokoro download),
+Exit codes: 0 ok, 1 failed, 2 usage, 3 needs a user decision (overwrite, Kokoro download, Drama 3 setup),
 5 a required tool (ffmpeg, uv) is missing.
 """
 import argparse
@@ -181,7 +184,7 @@ def resolve_voice(arg, language, cfg):
     gender = (arg or "M").upper()[0]
     group = f"{language}_{gender}"
     if group not in cfg["default"]:
-        fail(f"no default voice for group {group}. Pass an explicit --voice piper:<voice> or kokoro:<voice>, "
+        fail(f"no default voice for group {group}. Pass an explicit --voice piper:<voice>, kokoro:<voice> or drama:<voice>, "
              f"or add {group} to a voices.json", 2)
     return cfg["default"][group]
 
@@ -268,8 +271,18 @@ def piper_voice(name):
     return onnx
 
 
+def piper_module():
+    """piper-tts >= 1.9 is imported as piper_tts ('import piper' is deprecated, gone in 2.0); older: piper."""
+    try:
+        import piper_tts as mod
+    except ImportError:
+        import piper as mod
+    return mod
+
+
 def synth_piper(spec, sentences, speed, tmp):
-    from piper import PiperVoice, SynthesisConfig
+    mod = piper_module()
+    PiperVoice, SynthesisConfig = mod.PiperVoice, mod.SynthesisConfig
     name, _, spk = spec.partition("#")
     voice = PiperVoice.load(str(piper_voice(name)))
     cfg = SynthesisConfig(speaker_id=int(spk) if spk else None, length_scale=1.0 / speed)
@@ -302,6 +315,112 @@ def synth_kokoro(voice, sentences, speed, tmp, install):
     res = json.loads(line[10:])
     warn(f"Kokoro device: {res.get('device')}")
     return res["sr"]
+
+
+# ------------------------------------------------------------------ drama (Fish Audio Drama 3 via audio.cpp)
+DRAMA_VOICES = mediaconfig.config_dir() / "drama-voices"   # <name>.wav + <name>.txt (reference + transcript)
+DRAMA_GUIDE = "references/drama3.md"
+
+
+def drama_settings():
+    """User-installed audio.cpp CLI and Drama 3 GGUF, from config.env (never downloaded by this script)."""
+    return {
+        "cli": mediaconfig.get("VOICEOVER_DRAMA_CLI"),
+        "model": mediaconfig.get("VOICEOVER_DRAMA_MODEL"),
+        "backend": mediaconfig.get("VOICEOVER_DRAMA_BACKEND", "cuda"),
+        "cpu_layers": mediaconfig.get("VOICEOVER_DRAMA_CPU_LAYERS", "40"),
+        "threads": mediaconfig.get("VOICEOVER_DRAMA_THREADS", str(max(1, (os.cpu_count() or 4) - 2))),
+    }
+
+
+def drama_problem(s):
+    """None when Drama 3 is usable, else a short reason."""
+    if not s["cli"] or not s["model"]:
+        return "not configured (VOICEOVER_DRAMA_CLI and VOICEOVER_DRAMA_MODEL in config.env)"
+    if not (Path(s["cli"]).is_file() and os.access(s["cli"], os.X_OK)):
+        return f"VOICEOVER_DRAMA_CLI is not an executable file: {s['cli']}"
+    if not Path(s["model"]).is_file():
+        return f"VOICEOVER_DRAMA_MODEL not found: {s['model']}"
+    return None
+
+
+def drama_voices():
+    return sorted(p.stem for p in DRAMA_VOICES.glob("*.wav") if p.with_suffix(".txt").is_file())
+
+
+def add_drama_voice(name, wav, transcript):
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$", name):
+        fail("NAME: letters, digits, '-' and '_' only", 2)
+    src = Path(wav).expanduser()
+    if not src.is_file():
+        fail(f"reference audio not found: {src}", 2)
+    if not transcript.strip():
+        fail("the reference needs the exact transcript of what is said in it", 2)
+    if not shutil.which("ffmpeg"):
+        fail("ffmpeg not found; run --check", 5)
+    DRAMA_VOICES.mkdir(parents=True, exist_ok=True)
+    dst = DRAMA_VOICES / f"{name}.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-ac", "1", "-ar", "44100",
+                    "-c:a", "pcm_s16le", str(dst)], check=True)
+    with wave.open(str(dst)) as w:
+        dur = w.getnframes() / w.getframerate()
+    if not 3 <= dur <= 30:
+        dst.unlink(missing_ok=True)
+        fail(f"the reference lasts {dur:.1f} s; use a clean clip of 3-30 s (5-10 s is ideal)", 2)
+    dst.with_suffix(".txt").write_text(transcript.strip() + "\n", encoding="utf-8")
+    print("RESULT_OK " + json.dumps({"voice": f"drama:{name}", "seconds": round(dur, 1), "file": str(dst)},
+                                    ensure_ascii=False))
+
+
+def synth_drama(voice, sentences, speed, tmp, seed):
+    s = drama_settings()
+    problem = drama_problem(s)
+    if problem:
+        fail(f"Drama 3 {problem}. It is installed by the user, not downloaded by this script: see {DRAMA_GUIDE} "
+             "in the skill folder, ask the user, and set the paths with media-config.", 3)
+    cmd = [s["cli"], "--task", "tts", "--family", "fish_drama3", "--backend", s["backend"], "--mode", "offline",
+           "--model", s["model"], "--threads", s["threads"], "--seed", str(seed), "--max-tokens", "1500",
+           "--session-option", f"fish_drama3.cpu_expert_layers={s['cpu_layers']}",
+           "--session-option", "fish_drama3.codec_backend=cpu",
+           "--session-option", "fish_drama3.context_length=4096"]
+    if voice:
+        ref = DRAMA_VOICES / f"{voice}.wav"
+        if not (ref.is_file() and ref.with_suffix(".txt").is_file()):
+            fail(f"no Drama 3 voice '{voice}' (saved: {', '.join(drama_voices()) or 'none'}). "
+                 "Save one with --add-drama-voice NAME CLIP.wav \"TRANSCRIPT\".", 2)
+        cmd += ["--voice-ref", str(ref), "--request-option",
+                "reference_text=" + ref.with_suffix(".txt").read_text(encoding="utf-8").strip()]
+    else:
+        warn("WARNING: drama: without a saved voice; the voice may change between sentences. "
+             "Use it only for samples, then save the one the user likes with --add-drama-voice.")
+    if any("\n" in x for x in sentences):
+        fail("internal: sentences must be single lines", 1)
+    (tmp / "drama_lines.txt").write_text("\n".join(sentences) + "\n", encoding="utf-8")
+    out = tmp / "drama"
+    cmd += ["--batch-text-file", str(tmp / "drama_lines.txt"), "--out-dir", str(out),
+            "--batch-manifest-out", str(tmp / "drama_manifest.json")]
+    warn(f"Drama 3: {len(sentences)} sentences in one session (first run after a rebuild is slower)...")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        tail = (r.stderr + r.stdout)[-800:]
+        hint = (" Out of GPU memory: raise VOICEOVER_DRAMA_CPU_LAYERS (max 40)."
+                if re.search(r"out of memory|resource allocation failed", tail, re.I) else "")
+        fail(f"Drama 3 failed.{hint} {tail}")
+    manifest = json.loads((tmp / "drama_manifest.json").read_text(encoding="utf-8"))
+    sr = None
+    for req in manifest.get("requests", []):
+        i = int(str(req["id"]).rsplit("_", 1)[-1]) - 1          # line_1 -> sentence 0
+        data = req.get("custom_schema_output", {}).get("data", {})
+        if data.get("reached_limit"):
+            warn(f"WARNING: sentence {i + 1} hit the generation limit (it may repeat or be cut): listen to it")
+        wav_in = out / f"{req['id']}.wav"
+        sr = sr or req.get("sample_rate", 44100)
+        af = ["-af", f"atempo={speed}"] if abs(speed - 1.0) > 1e-3 else []
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(wav_in), *af,
+                        str(tmp / f"f{i:04d}.wav")], check=True)
+    if len(manifest.get("requests", [])) != len(sentences):
+        fail(f"Drama 3 returned {len(manifest.get('requests', []))} of {len(sentences)} sentences")
+    return sr
 
 
 # ------------------------------------------------------------------ audio
@@ -377,13 +496,16 @@ def list_voices():
     inst = sorted(p.stem for p in PIPER_DIR.glob("*.onnx"))
     print("Piper voices installed:", ", ".join(inst) or "-")
     print("Kokoro installed:", "yes" if KOKORO_MARK.exists() else f"no (installed on demand, {kokoro_size()})")
+    problem = drama_problem(drama_settings())
+    print("Drama 3:", "configured" if not problem else problem)
+    print("Drama 3 saved voices:", ", ".join(f"drama:{v}" for v in drama_voices()) or "-", f"(in {DRAMA_VOICES})")
 
 
 def remember(group, voice):
     if not re.match(r"^[a-z]{2,3}_[MF]$", group):
         fail("GROUP must look like es_M, es_F, en_M, en_F...", 2)
-    if not re.match(r"^(piper|kokoro):\S+$", voice):
-        fail("VOICE must be piper:<voice>[#speaker] or kokoro:<voice>", 2)
+    if not re.match(r"^(piper|kokoro|drama):\S+$", voice):
+        fail("VOICE must be piper:<voice>[#speaker], kokoro:<voice> or drama:<saved voice>", 2)
     user = _read_json(USER_VOICES)
     user.setdefault("_help", "User voice preferences for the voiceover skill. 'default' overrides plugin "
                              "defaults per group; 'favourites' are offered first, in order; "
@@ -464,7 +586,7 @@ def check():
         status = "missing"
     try:
         from importlib.metadata import version
-        import piper  # noqa: F401
+        piper_module()
         print(f"piper: ok (piper-tts {version('piper-tts')})")
     except Exception as e:  # noqa: BLE001
         print(f"piper: FAILED ({e})")
@@ -486,6 +608,13 @@ def check():
     device = {"nvidia": "cuda", "apple": "mps"}.get(gpu, "cpu")
     print(f"kokoro: {'installed' if KOKORO_MARK.exists() else 'not installed (optional, ' + kokoro_size() + ')'}")
     print(f"kokoro device: {device} (gpu.best={gpu}; order cuda > mps > cpu)")
+    ds = drama_settings()
+    problem = drama_problem(ds)
+    if problem:
+        print(f"drama: {problem} (optional, user-installed; see {DRAMA_GUIDE})")
+    else:
+        print(f"drama: configured (backend {ds['backend']}, cpu expert layers {ds['cpu_layers']}, "
+              f"saved voices: {len(drama_voices())})")
     print(f"user voices: {USER_VOICES}{'' if USER_VOICES.is_file() else ' (none yet)'}")
     try:
         r = subprocess.run([sys.executable, str(PLUGIN_DIR / "scripts" / "media-config"), "setup-status", "voiceover"],
@@ -514,6 +643,9 @@ def main():
     ap.add_argument("--keep-old", action="store_true", help="if the output exists, rename the old one with an _OLD suffix")
     ap.add_argument("--force", action="store_true", help="overwrite the output if it exists")
     ap.add_argument("--install-kokoro", action="store_true", help="allow installing Kokoro (large download, see --check)")
+    ap.add_argument("--seed", type=int, default=123, help="Drama 3 sampling seed (same seed + voice = repeatable take)")
+    ap.add_argument("--add-drama-voice", nargs=3, metavar=("NAME", "CLIP", "TRANSCRIPT"),
+                    help="save a 3-30 s reference clip and its exact transcript as drama:NAME (user config)")
     ap.add_argument("--list", action="store_true", help="list default, favourite and installed voices")
     ap.add_argument("--remember", nargs=2, metavar=("GROUP", "VOICE"), help="add VOICE to the user's favourites for GROUP")
     ap.add_argument("--remember-pronunciation", nargs="+", metavar="ARG",
@@ -529,6 +661,8 @@ def main():
         return list_voices()
     if a.remember:
         return remember(*a.remember)
+    if a.add_drama_voice:
+        return add_drama_voice(*a.add_drama_voice)
     if a.remember_pronunciation:
         return remember_pronunciation(a.remember_pronunciation)
     if a.clean:
@@ -587,6 +721,8 @@ def main():
             sr = synth_piper(voice, spoken, a.speed, tmp)
         elif engine == "kokoro":
             sr = synth_kokoro(voice, spoken, a.speed, tmp, a.install_kokoro)
+        elif engine == "drama":
+            sr = synth_drama(voice, spoken, a.speed, tmp, a.seed)
         else:
             fail(f"unknown engine: {engine}", 2)
         pcm, timings = assemble(pars, tmp, sr, a.sentence_pause, a.paragraph_pause)   # original text, not spoken

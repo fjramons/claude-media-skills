@@ -2,6 +2,37 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.3.0] - unreleased
+
+### voiceover
+- New optional engine `drama:` for Fish Audio Drama 3 (expressive speech, emotion tags such as
+  `[sighs]` or `<whisper>…</whisper>`, cloned voices), run through the community `fish_drama3`
+  port of audio.cpp. The user installs it once: the script never downloads it and reads the
+  binary and model from `VOICEOVER_DRAMA_CLI` / `VOICEOVER_DRAMA_MODEL` (plus `_CPU_LAYERS`,
+  `_BACKEND`, `_THREADS`) in config.env. `references/drama3.md` covers the build, its traps (no
+  spaces in the source path, the main branch, PTX for GPUs newer than the CUDA toolkit), package
+  sizes, measured tuning on an 8 GB GPU and the licence.
+- Drama voices are saved references (`--add-drama-voice NAME CLIP TRANSCRIPT`, 3-30 s, in the
+  user's config folder), so the voice stays the same across sentences; `--voice drama:` with no
+  name voices samples. All sentences go in one batch (one model load); a sentence that hits the
+  generation limit is reported. `--seed` picks another take. Pronunciation entries for engine
+  `drama` apply automatically.
+- SKILL.md: when to offer it (cost, consent for cloning, licence), how to create a voice from a
+  sample, tags, and listening before use; `--check` and `--list` report Drama 3.
+- Tests: `selftest` uses a fake `audiocpp_cli` to check the exit code when it is not configured,
+  saving voices to the user config (and rejecting short clips), the batch call with the reference
+  and its transcript, `drama` pronunciations reaching only the audio, and unknown voices; two
+  activation phrases.
+- Piper is imported as `piper_tts` (piper-tts ≥ 1.9 deprecates `import piper`, removed in 2.0),
+  falling back to `piper` on older versions; `selftest` checks that `--check` shows no deprecation
+  warning.
+
+### repository
+- CONTRIBUTING.md: the eval command now carries `--scaffold --allow-tools Bash Write Edit` and a
+  `TMPDIR` outside `/tmp` (the eval sandbox denies writes under `/tmp`, so its own workspace was
+  read-only), and explains that the sandbox has no network, so cases needing a first download
+  rely on `selftest`. Found while trying to run the voiceover evals: every case failed with Δ 0.
+
 ## [0.2.0] - unreleased
 
 ### voiceover

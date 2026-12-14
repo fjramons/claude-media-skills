@@ -86,5 +86,13 @@
  {
   "query": "the narration keeps saying 'axe' for AKS, make the voice spell it out from now on in every voice-over",
   "should_trigger": true
+ },
+ {
+  "query": "la voz de piper suena muy plana para el vídeo de presentación del canal, quiero una locución con más emoción, que suspire y se ría donde toque",
+  "should_trigger": true
+ },
+ {
+  "query": "tengo un clip de 8 segundos con mi propia voz, quiero que las locuciones de mis tutoriales suenen como yo",
+  "should_trigger": true
  }
 ]

@@ -37,3 +37,9 @@ user's default, write it under `default` in the user's `voices.json` (see SKILL.
 ## Kokoro
 
 `hexgrad/Kokoro-82M`: Apache-2.0 (model and voices). Usable commercially.
+
+## Drama 3
+
+Fish Audio Community License 1.0: free for non-commercial use and for commercial use under
+USD 500,000 annual revenue; a product that ships it shows "Built with Fish Audio". A cloned voice
+needs the consent of the person it belongs to. Details in `drama3.md`.

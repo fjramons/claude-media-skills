@@ -102,7 +102,8 @@ Uninstalling the plugin leaves your config folder, the model caches (`~/.cache/h
 - `claude --plugin-dir plugins/media-skills` loads the plugin from the working tree for one session.
 - `claude plugin validate . --strict` validates the marketplace and the plugin.
 - `plugins/media-skills/scripts/selftest` runs the script tests (no Claude needed).
-- `cd plugins/media-skills && claude plugin eval` runs the behavioural evals.
+- `cd plugins/media-skills && claude plugin eval` runs the behavioural evals (options and caveats in
+  [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 - See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/CONTRACT.md`](docs/CONTRACT.md).
 
 ## License

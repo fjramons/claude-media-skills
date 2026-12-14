@@ -19,7 +19,18 @@ and then propose the improvement (`plugins/media-skills/references/common.md` §
    - `plugins/media-skills/scripts/selftest`
    - `claude plugin validate . --strict`
    - `tests/privacy_scan.sh` (no personal paths, names or metadata)
-   - the evals of the skill you touched (`cd plugins/media-skills && claude plugin eval --case '<skill>-*'`)
+   - the evals of the skill you touched, from your own terminal:
+     ```bash
+     cd plugins/media-skills
+     TMPDIR="$HOME/eval-tmp" claude plugin eval --case '<skill>-*' --scaffold --allow-tools Bash Write Edit
+     ```
+     (create the `TMPDIR` folder first). `--allow-tools` grants the tools the cases need, or the
+     agents can only read; `--scaffold` runs the cases' `place-files.sh`. The run's sandbox denies
+     writes under `/tmp`, so with the default `TMPDIR` even its own workspace is read-only:
+     point `TMPDIR` anywhere else. If every case fails the same way with and without the plugin
+     (Δ 0), read the trace (`--keep-temp`) before blaming the skill. The sandbox has no network,
+     so cases that need a first download (voiceover's Piper packages, for example) cannot pass
+     there; for those, `selftest` is the check that counts.
 7. Reload: `/reload-plugins` for a local marketplace or `--plugin-dir`; for a git marketplace,
    `/plugin marketplace update` and `/plugin update media-skills@claude-media-skills`.
 8. Open a pull request.

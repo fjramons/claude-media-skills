@@ -1,6 +1,6 @@
 ---
 name: voiceover
-description: Local text-to-speech for voice-over, narration and reading documents aloud, in Spanish, English and other languages, with Piper (CPU) and, on demand, Kokoro (GPU, more natural). Use it whenever the user says "read this to me", "turn this into audio", "I want to listen to this document/minutes/summary", asks for a voice-over, narration, an audiobook or a voice for a script, or when a video needs narration (Kdenlive edits, Blender videos or animations), even without saying "TTS" or "synthetic voice" - e.g. "léeme esto", "pásalo a audio", "ponle voz en off", "quiero escuchar estas minutas", "narra este guion". Saves MP3/WAV next to the original with per-sentence timings. Also use it when a synthetic voice mispronounces a word or acronym and the user wants it fixed for the future - e.g. "lo pronuncia mal", "Kubernetes suena raro". Also use it to make test audio with known text for the `transcribe` skill.
+description: Local text-to-speech for voice-over, narration and reading documents aloud, in Spanish, English and other languages, with Piper (CPU) and, on demand, Kokoro (GPU, more natural) or Fish Audio Drama 3 (expressive, emotion tags, cloned voices; user-installed). Use it whenever the user says "read this to me", "turn this into audio", "I want to listen to this document/minutes/summary", asks for a voice-over, narration, an audiobook or a voice for a script, or when a video needs narration (Kdenlive edits, Blender videos or animations), even without saying "TTS" or "synthetic voice" - e.g. "léeme esto", "pásalo a audio", "ponle voz en off", "quiero escuchar estas minutas", "narra este guion". Saves MP3/WAV next to the original with per-sentence timings. Also for expressive narration or a cloned voice - e.g. "que suene con más emoción", "usa mi voz". Also use it when a synthetic voice mispronounces a word or acronym and the user wants it fixed for the future - e.g. "lo pronuncia mal", "Kubernetes suena raro". Also use it to make test audio with known text for the `transcribe` skill.
 ---
 
 # Voice-over: local text to speech
@@ -27,12 +27,13 @@ uv run "$V" --list                                           # default, favourit
 | Option | What for |
 |---|---|
 | `--voice M` / `--voice F` | The **default** male or female voice for the language. The normal case. |
-| `--voice piper:en_US-joe-medium` / `--voice kokoro:af_heart` | A specific voice (see "Choosing a voice"). |
+| `--voice piper:en_US-joe-medium` / `--voice kokoro:af_heart` / `--voice drama:<saved voice>` | A specific voice (see "Choosing a voice" and "Drama 3"). |
 | `--language es\|en\|…` | Auto-detection only tells Spanish from English. Pass it for short or mixed texts, and for any other language (which then needs an explicit `--voice`). |
 | `--speed 0.9` | Slower (calm narration) or faster (`1.1`). |
 | `--format wav\|mp3\|opus` | Default: MP3 for documents; with `--text`, whatever the `--output` extension says. |
 | `--project DIR` | Folder with its own `voices.json` that changes the default voices for that project only. If omitted, the output folder is searched. |
 | `--sentence-pause S` / `--paragraph-pause S` | Pauses, 0.3 s and 0.7 s by default. |
+| `--seed N` | Drama 3 only: same seed + same voice = the same take; change it to get another take of a line. |
 | `--no-pronunciations` | Ignore the pronunciation dictionaries for this run (see "Pronouncing acronyms and technical terms"). |
 | `--keep-old` / `--force` | If the output exists the script stops (exit 3). `--keep-old` renames the previous version to `_OLD` (preferred); `--force` overwrites. Ask before using `--force`. |
 
@@ -59,6 +60,7 @@ fetched by `uv` on first run. Record the outcome with
 | Piper | CPU, any machine | CPU, any machine |
 | Kokoro device | `cuda` with an NVIDIA GPU, else `cpu` | `mps` on Apple Silicon, else `cpu` |
 | Kokoro download | **~5.6 GB** on x86_64 (PyTorch with CUDA libraries, even without NVIDIA) | ~1-2 GB (estimate) |
+| Drama 3 | user-installed (audio.cpp build + 16-23 GB model), see "Drama 3"; NVIDIA GPU with ≥ 8 GB recommended | not tested |
 
 ## Voices
 
@@ -109,6 +111,41 @@ in `references/voices.md`.
   `--clean` finds the uv cache with `uv cache dir` and runs `uv cache clean --force` with a fixed
   list of Kokoro packages, because MCP servers run with `uvx` keep the cache locked. It does not
   touch the `transcribe` environment or anything else.
+
+## Drama 3: expressive and cloned voices (optional)
+Fish Audio Drama 3 sounds much more natural than Piper, follows emotion tags and can speak with a
+cloned voice. It is **slow** (about 1.5-2x real time on an 8 GB laptop GPU, plus model load) and
+the user installs it once; this skill never downloads it.
+
+- **Not set up?** `--check` prints `drama: not configured`, and using a `drama:` voice stops with
+  exit 3. Offer it only when the user wants more expressive narration or a cloned voice, tell them
+  the cost (build + 16-23 GB) and, on a yes, follow `references/drama3.md` (install, then
+  `media-config set VOICEOVER_DRAMA_CLI …` / `VOICEOVER_DRAMA_MODEL …`).
+- **Voices are saved references.** Each sentence is generated separately, so without a reference
+  the voice may change between sentences. A saved voice is a 3-30 s clean clip plus its exact
+  transcript, stored in the user's config folder:
+  ```bash
+  uv run "$V" --add-drama-voice narrator clip.wav "Exact words said in the clip."
+  uv run "$V" --text "..." --voice drama:narrator --output <project>/audio/voiceover_01.wav
+  ```
+  To create one, voice a sample with `--voice drama:` (no name: no reference, for samples only)
+  into `MEDIA_SCRATCH_DIR`, let the user listen, and save the one they like with its text. Then
+  offer it as a favourite with `--remember`.
+- **Cloning a real person's voice needs that person's consent.** Clone the user's own voice when
+  they ask, or a voice they confirm they have permission to use; never imitate a public figure or
+  someone who has not agreed. This is also a condition of the model's licence.
+- **Tags** go in the text passed with `--text`: bracket cues such as `[sighs]`, `[laughs]`,
+  `[pause]` and spans such as `<whisper>…</whisper>`, `<slow>…</slow>`. Tags may be written in the
+  user's language. Markdown documents have their HTML tags removed, so tags only work with `--text`.
+  Other engines would read them aloud: use them only with `drama:` voices.
+- **Listen before using a take.** The model can stretch a reaction, repeat or skip words; the
+  script warns when a sentence hits the generation limit. Re-voice a bad sentence with another
+  `--seed`, or transcribe and check it (see "transcribe" below). Pronunciation fixes for this
+  engine go in the dictionary with engine `drama`.
+- **Licence:** Fish Audio Community License. Free for non-commercial use and for commercial use
+  under USD 500,000 annual revenue; no hosted TTS service for others; a product that ships it shows
+  "Built with Fish Audio". Mention it if the user plans commercial use. Details in
+  `references/drama3.md`.
 
 ## Working with the other skills
 

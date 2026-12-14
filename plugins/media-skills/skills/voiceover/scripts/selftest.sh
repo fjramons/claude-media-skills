@@ -30,3 +30,55 @@ assert "AKS ejecuta Kubernetes" in text and "AKSX" in text and "A-K-S" not in te
 PY
 r=$(uv run --script "$D/voiceover.py" --text "El clúster AKS." --language es --no-pronunciations --output "$T/nopron.wav" 2>&1 | tail -1)
 [[ $r == *'"pronunciations": {}'* ]] && echo "PASS voiceover.no-pronunciations" || echo "FAIL voiceover.no-pronunciations: ${r:0:160}"
+# drama: user-installed engine, tested with a fake audiocpp_cli that mimics --batch-text-file
+VO=(uv run --script "$D/voiceover.py")
+unset VOICEOVER_DRAMA_CLI VOICEOVER_DRAMA_MODEL
+"${VO[@]}" --text "Hola." --language es --voice drama:x --output "$T/d0.wav" >/dev/null 2>&1
+[[ $? -eq 3 ]] && echo "PASS voiceover.drama-not-configured-exit3" || echo "FAIL voiceover.drama-not-configured-exit3"
+ffmpeg -nostdin -loglevel error -f lavfi -i "sine=frequency=220:duration=1" "$T/short.wav"
+ffmpeg -nostdin -loglevel error -f lavfi -i "sine=frequency=220:duration=4" "$T/ref clip.wav"
+"${VO[@]}" --add-drama-voice tooshort "$T/short.wav" "Hola." >/dev/null 2>&1; rs=$?
+"${VO[@]}" --add-drama-voice narr "$T/ref clip.wav" "Hola, soy la voz." >/dev/null 2>&1
+DV="$XDG_CONFIG_HOME/claude-media-skills/drama-voices"
+[[ $rs -eq 2 && -s $DV/narr.wav && -s $DV/narr.txt && ! -e $DV/tooshort.wav ]] \
+  && echo "PASS voiceover.drama-add-voice-user-config" || echo "FAIL voiceover.drama-add-voice-user-config (rc=$rs)"
+cat > "$T/fake_cli" <<'SH'
+#!/usr/bin/env bash
+# fake audiocpp_cli: one 1 s WAV per non-empty line of --batch-text-file, plus the manifest
+printf '%s\n' "$@" > "$(dirname "$0")/fake_args.txt"
+while [[ $# -gt 0 ]]; do
+  case $1 in --batch-text-file) L=$2; shift 2;; --out-dir) O=$2; shift 2;; --batch-manifest-out) M=$2; shift 2;; *) shift;; esac
+done
+mkdir -p "$O"; n=0; reqs=""
+while IFS= read -r line || [[ -n $line ]]; do
+  [[ -z $line ]] && continue
+  n=$((n+1)); printf '%s\n' "$line" >> "$(dirname "$0")/fake_lines.txt"
+  ffmpeg -nostdin -loglevel error -y -f lavfi -i "sine=frequency=440:duration=1" -ar 44100 "$O/line_$n.wav"
+  reqs="$reqs${reqs:+,}{\"id\":\"line_$n\",\"custom_schema_output\":{\"data\":{\"reached_limit\":false}},\"sample_rate\":44100}"
+done < "$L"
+printf '{"requests":[%s]}\n' "$reqs" > "$M"
+SH
+chmod +x "$T/fake_cli"; : > "$T/fake.gguf"
+export VOICEOVER_DRAMA_CLI="$T/fake_cli" VOICEOVER_DRAMA_MODEL="$T/fake.gguf"
+"${VO[@]}" --remember-pronunciation es Kubernetes Kubernétes drama >/dev/null 2>&1
+r=$("${VO[@]}" --text "Hoy migramos el clúster de Kubernetes. Después revisamos todas las copias. Al final comprobamos que todo responde." --language es \
+    --voice drama:narr --output "$T/drama.wav" 2>&1 | tail -1)
+python3 - "$T" "$r" <<'PY' && echo "PASS voiceover.drama-batch-reference-pronunciation" || echo "FAIL voiceover.drama-batch-reference-pronunciation: ${r:0:160}"
+import json, sys
+T, r = sys.argv[1], sys.argv[2]
+args = open(f"{T}/fake_args.txt", encoding="utf-8").read().split("\n")
+lines = open(f"{T}/fake_lines.txt", encoding="utf-8").read().split("\n")
+d = json.load(open(f"{T}/drama.sentences.json", encoding="utf-8"))
+assert r.startswith("RESULT_OK") and json.loads(r[10:])["voice"] == "drama:narr", r
+assert args[args.index("--voice-ref") + 1].endswith("drama-voices/narr.wav"), args
+assert "reference_text=Hola, soy la voz." in args and "fish_drama3" in args, args
+assert lines[0] == "Hoy migramos el clúster de Kubernétes." and len([x for x in lines if x]) == 3, lines   # respelled for drama
+assert [s["text"] for s in d["sentences"]][0] == "Hoy migramos el clúster de Kubernetes.", d                # original kept
+assert d["pronunciations"] == {"Kubernetes": "Kubernétes"} and d["duration"] > 3, d
+PY
+"${VO[@]}" --text "Hola." --language es --voice drama:nobody --output "$T/d1.wav" >/dev/null 2>&1
+[[ $? -eq 2 ]] && echo "PASS voiceover.drama-unknown-voice-exit2" || echo "FAIL voiceover.drama-unknown-voice-exit2"
+unset VOICEOVER_DRAMA_CLI VOICEOVER_DRAMA_MODEL
+# piper-tts >= 1.9 renamed the module: no DeprecationWarning about 'import piper'
+r=$(uv run --script "$D/voiceover.py" --check 2>&1)
+[[ $r != *"DeprecationWarning"*piper* ]] && echo "PASS voiceover.no-piper-deprecation" || echo "FAIL voiceover.no-piper-deprecation"
