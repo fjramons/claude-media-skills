@@ -26,6 +26,7 @@ Scripts live in `${CLAUDE_SKILL_DIR}/scripts/`. The path may contain spaces: **a
 | `"${CLAUDE_SKILL_DIR}/scripts/blender.sh" ARGS…` | Runs the Blender `env_detect` finds (Flatpak, native, snap, AppImage, Blender.app). Use it instead of a bare `blender`. |
 | `python3 "${CLAUDE_SKILL_DIR}/scripts/bmcp.py" …` | Fallback client for the MCP add-on socket (`get_scene_info`, `exec FILE.py`, `ping`). |
 | `"${CLAUDE_SKILL_DIR}/scripts/render_overnight.sh" --detach …` | Unattended long-render launcher (waits for a `GO` file). |
+| `python3 "${CLAUDE_SKILL_DIR}/scripts/object_library.py" search\|show\|get …` | Finds a ready-made object in four free libraries and fetches only that one. Read `references/object-libraries.md` first. |
 | `"${CLAUDE_SKILL_DIR}/scripts/post_render.sh" --detach …` | Post-process after the launcher finishes (default: the plugin's `optimize_video`). |
 
 ## First use and platforms
@@ -148,6 +149,9 @@ The live route uses **blender-mcp** ("MCP for Blender"): a Blender add-on that o
   generators) can cost the user money, credits or monthly quota. Use them **only when the user
   explicitly asks** for a generated asset/image/video. Prefer building with bpy or the free asset
   libraries (`search_assets` + `import_asset`: Poly Haven, Sketchfab, Poly Pizza).
+  Without the add-on, or for real-scale furniture, kitchen, workshop and shop products, search Poly
+  Haven, NVIDIA SimReady, Amazon Berkeley Objects and Google Scanned Objects at once and fetch one
+  object: `references/object-libraries.md`.
 
 ## Live route
 

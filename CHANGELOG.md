@@ -2,6 +2,20 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.6.0] - unreleased
+
+### blender
+- New `scripts/object_library.py`: searches four free libraries at once (Poly Haven, NVIDIA SimReady
+  Assets, Amazon Berkeley Objects, Google Scanned Objects; about 12,000 real-scale objects), shows
+  size and picture, and fetches one object on demand with a size limit, damage checks and a credit
+  line. No account, and no library is downloaded whole: only lists of names stay in the cache.
+- New `scripts/import_object.py`: brings the object into the scene at real size, standing on the
+  ground, with its parts in place and one empty to move it.
+- New `references/object-libraries.md`: what each library is good for and what to watch out for.
+- `plugin.json` declares the download hosts.
+- Tests: `selftest` checks search, download, refusals and import against a local server; two
+  activation phrases.
+
 ## [0.5.0] - unreleased
 
 ### blender

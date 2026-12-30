@@ -86,5 +86,13 @@
  {
   "query": "the arms of my rigged character don't move with the bones after automatic weights, can you fix character.blend?",
   "should_trigger": true
+ },
+ {
+  "query": "necesito unas cuantas herramientas de taller realistas y a escala real para el banco de trabajo de mi escena, búscalas en alguna librería gratuita",
+  "should_trigger": true
+ },
+ {
+  "query": "find me a free realistic sofa and a floor lamp I can drop into my living room scene, don't model them from scratch",
+  "should_trigger": true
  }
 ]

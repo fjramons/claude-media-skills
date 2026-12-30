@@ -45,3 +45,5 @@ licence before commercial use.
 | faster-whisper / Whisper models | MIT | transcribe |
 | Piper (piper-tts) and voices | engine GPL-3.0; each voice has its own licence (see `skills/voiceover/references/voices.md`) | voiceover |
 | Kokoro-82M | Apache-2.0 | voiceover |
+| Poly Haven objects | CC0; found through the Poly Haven API | blender |
+| NVIDIA SimReady Assets, Amazon Berkeley Objects, Google Scanned Objects | CC-BY-4.0, credit required | blender |
