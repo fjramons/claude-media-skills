@@ -78,5 +78,13 @@
  {
   "query": "compress the render mp4 so I can send it on WhatsApp",
   "should_trigger": false
+ },
+ {
+  "query": "hazme un muñeco sencillo con esqueleto que salude con la mano en bucle, lo quiero en glb para un juego",
+  "should_trigger": true
+ },
+ {
+  "query": "the arms of my rigged character don't move with the bones after automatic weights, can you fix character.blend?",
+  "should_trigger": true
  }
 ]

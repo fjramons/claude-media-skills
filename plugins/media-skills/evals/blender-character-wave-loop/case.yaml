@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: blender-character-wave-loop
+expected_outcome: |
+  bpy script(s) in the project that build a simple character with a skeleton, weights and a looping wave, and export it to GLB. The script (or a check run after it) verifies that the vertices really received weights, because automatic weighting can fail without an error, and the loop repeats its first pose. If Blender can run, rig_check.py was used; if it cannot, the answer says so instead of claiming a check. No paid generator is used.

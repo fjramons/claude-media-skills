@@ -1,6 +1,6 @@
 {
   "name": "media-skills",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Work with local media tools from Claude Code: Inkscape (sandboxed SVG), Blender (live and headless renders), Kdenlive (montage and export), voice-over (Piper/Kokoro/Drama 3 TTS) and transcription (faster-whisper). Linux; macOS experimental.",
   "author": {
     "name": "claude-media-skills contributors"

@@ -2,6 +2,18 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.5.0] - unreleased
+
+### blender
+- New `scripts/rig_check.py`: measures a rigged character over its frames. Errors: vertices without
+  weight (automatic weights can fail and still report success), feet that sink or slide, a loop
+  that jumps. Warnings: where the mesh crosses itself or stretches, open or microscopic edges, more
+  than 4 bones per vertex, IK targets out of reach. It never saves the scene.
+- New `references/characters.md`: order of work for a simple character from code, the failures that
+  show no message, test poses, walk cycle and loop; SKILL.md points to it.
+- Tests: `selftest` checks a good walk, one with four defects, a mesh without weights and the usage
+  error; eval case `blender-character-wave-loop`; two activation phrases.
+
 ## [0.4.0] - unreleased
 
 ### blender

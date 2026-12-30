@@ -75,6 +75,16 @@ A gap of a few millimetres, a wrong size or a mesh that is not closed is easy to
   open meshes, loose vertices and unapplied scales.
 - Not needed for abstract scenes, quick tests or objects where only the look matters.
 
+## Characters
+
+For anything with a skeleton (a figure, an animal, a mascot, a walk cycle), read
+`references/characters.md` first: automatic weights can fail without any error. Check the result
+with `rig_check.py`, which only reads the scene:
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/blender.sh" -b "/path/character.blend" --python "${CLAUDE_SKILL_DIR}/scripts/rig_check.py" -- [--loop] [--feet foot.L,foot.R]
+```
+
 ## Where results go
 
 Everything you generate goes in the **current project** (the session's working directory), not a
