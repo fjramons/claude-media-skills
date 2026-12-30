@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: blender-prop-with-measures
+expected_outcome: |
+  A parts list (JSON) of the side table with the size of every part and what it is attached to, whose sums match the requested overall size (45 x 45 x 55 cm, top 2 cm, so legs of 53 cm), and a bpy script that builds the table from those sizes. If Blender can run, the scene was compared with the list using scene_check.py; if it cannot, the answer says so instead of claiming a check.

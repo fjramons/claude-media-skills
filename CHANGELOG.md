@@ -2,6 +2,16 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.4.0] - unreleased
+
+### blender
+- New `scripts/scene_check.py`: compares a scene with `parts.json` (sizes, gaps between attached
+  parts, open meshes, ground contact, triangle budget) and warns about unapplied scales and loose
+  vertices. It reads the scene and never saves it. Without a list it only reports.
+- SKILL.md: when to use it, and a note that two MCP add-ons may compete for port 9876.
+- Tests: `selftest` checks a matching scene, one with a wrong size and two kinds of gap, the run
+  without a list and the usage error; first functional eval case, `blender-prop-with-measures`.
+
 ## [0.3.0] - unreleased
 
 ### voiceover

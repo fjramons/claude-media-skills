@@ -52,6 +52,29 @@ If `check.sh` shows `setup: pending` or `STATUS` is not `ok`, follow the first-r
 Override the binary with `BLENDER_BIN` and the Cycles device with `BLENDER_CYCLES_DEVICE`
 (`OPTIX`, `CUDA`, `METAL`, `HIP`, `NONE`) through `media-config` if detection is wrong.
 
+## Check measurements
+
+A gap of a few millimetres, a wrong size or a mesh that is not closed is easy to miss in a render.
+`scene_check.py` measures the scene and only reads it:
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/blender.sh" -b "/path/scene.blend" --python "${CLAUDE_SKILL_DIR}/scripts/scene_check.py" -- "/path/parts.json"
+```
+
+- **The user gave measurements** (furniture, a device, a part to build or print): write
+  `parts.json` with each part, its size and what it is attached to, check that the sums add up,
+  build from it and compare. Object names must match the part names:
+  ```json
+  {"unit": "cm", "tolerance": 0.1, "ground": true, "parts": [
+    {"name": "top", "size": [120, 60, 3]},
+    {"name": "leg_1", "size": [5, 5, 72], "attached_to": "top"}]}
+  ```
+  The other options (rotated parts, open meshes, triangle budget) are in the script's header. Fix
+  what it reports instead of raising the tolerance, and tell the user the result.
+- **Before exporting for 3D printing or another program:** run it without a list. It reports sizes,
+  open meshes, loose vertices and unapplied scales.
+- Not needed for abstract scenes, quick tests or objects where only the look matters.
+
 ## Where results go
 
 Everything you generate goes in the **current project** (the session's working directory), not a
@@ -106,6 +129,9 @@ The live route uses **blender-mcp** ("MCP for Blender"): a Blender add-on that o
   add-on file from the blender-mcp project. Then in the 3D view press **N** → **MCP for Blender**
   tab → **Connect to MCP server**. If the port is changed in that panel, store the same value with
   `media-config set BLENDER_MCP_PORT …`.
+- **Two add-ons, one port:** Blender's own MCP add-on (Blender Lab) and the community one this skill
+  uses are both reported to listen on 9876. If the connection is refused or the tools answer
+  strangely, check that only one of them is enabled.
 - **Telemetry:** the add-on/server may send usage telemetry. On first setup tell the user and
   offer to turn it off with the MCP tool `disable_telemetry`; record their answer in the setup.
 - **Paid generators:** `generate_3d`, `generate_image` and `generate_video` (and similar
