@@ -5,6 +5,7 @@ Allowed without a prompt (exact shape, single command, no shell operators):
   python3 -I <plugin>/skills/inkscape/scripts/inklive.py ping
   python3 -I <plugin>/skills/inkscape/scripts/inklive.py inspect <category> [--id X]
   <plugin>/skills/inkscape/scripts/ink.sh check
+  <plugin>/skills/image/scripts/image_ops.py check | info FILE...
   <plugin>/scripts/env_detect [app]
   <plugin>/scripts/media-config path|show|get KEY [DEFAULT]|setup-status SKILL|learnings-path
 
@@ -35,6 +36,7 @@ def decide(cmd: str, root: str) -> str | None:
         return None
     inklive = real(os.path.join(root, "skills/inkscape/scripts/inklive.py"))
     ink = real(os.path.join(root, "skills/inkscape/scripts/ink.sh"))
+    image_ops = real(os.path.join(root, "skills/image/scripts/image_ops.py"))
     env_detect = real(os.path.join(root, "scripts/env_detect"))
     media_config = real(os.path.join(root, "scripts/media-config"))
 
@@ -50,6 +52,9 @@ def decide(cmd: str, root: str) -> str | None:
     first = real(argv[0])
     if first == ink and argv[1:] == ["check"]:
         return "ink.sh check is read-only"
+    if first == image_ops and (argv[1:] == ["check"] or (
+            argv[1:2] == ["info"] and len(argv) > 2 and not any(x.startswith("-") for x in argv[2:]))):
+        return "image_ops check and info are read-only"
     if first == env_detect and len(argv) <= 2:
         return "env_detect is read-only"
     if first == media_config and len(argv) >= 2:

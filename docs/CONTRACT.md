@@ -12,6 +12,7 @@ plugins/media-skills/
 ├── references/common.md                          # language, config, first-run, lessons (all skills)
 ├── scripts/env_detect                            # environment detection, JSON
 ├── scripts/media-config                          # config CLI (get/set/setup-status/setup-done/reset)
+├── .mcp.json, scripts/mcp-launch                 # PhotoCraft MCP server, confined to folders
 ├── scripts/lib/portable.sh                       # have, abspath, resolve, lower, detach, read_lines, os_name, file_mtime
 ├── scripts/lib/config.sh                         # cfg KEY [DEFAULT], cfg_list KEY, media_config_file
 ├── scripts/lib/mediaconfig.py                    # get/set_value/config_dir (Python)
@@ -91,4 +92,5 @@ plugins/media-skills/
 | `kdenlive/scripts/exportar.sh` | `kdenlive/scripts/export.sh` | `PROJECT\|VIDEO PROFILE OUTPUT [--srt F] [--subtitle-style S] [-- melt props]`; profiles `youtube`, `archive`, `archive-av1`, `messaging`, `draft` |
 | `kdenlive/scripts/normalizar.sh`, `analizar.py`, `escenas.sh`, `desatendido.sh`, `kdenlive_proyecto.py`, `kflat.sh` | `normalize.sh`, `analyze.py`, `scenes.sh`, `unattended.sh`, `kdenlive_project.py`, `kmedia.sh` | same roles; `kmedia.sh melt\|ffmpeg\|ffprobe\|check ARGS` runs the tools that match the detected Kdenlive install |
 | `blender/scripts/render_noche.sh`, `postproceso_tras_render.sh`, `bmcp.py` | `render_overnight.sh`, `post_render.sh`, `bmcp.py` | same roles |
+| — | `image/scripts/image_ops.py` | `check \| info \| edit \| batch \| compose \| cutout \| upscale \| erase \| psd \| develop \| sheet \| fonts \| commands`; outputs with `-o`; last line `RESULT_OK {json}` |
 | `optimize_video` from the author's dotfiles | `plugins/media-skills/scripts/optimize_video` | `optimize_video INPUT [OUTPUT]`: long-term archive encode (HEVC, quality-based), detected encoder; shared by blender and kdenlive |

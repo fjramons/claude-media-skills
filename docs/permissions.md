@@ -11,6 +11,7 @@ when the script path resolves to this plugin's own copy:
 | `python3 -I …/skills/inkscape/scripts/inklive.py ping` | Asks the live Inkscape window if it is alive |
 | `python3 -I …/inklive.py inspect selection\|layers\|defs\|view\|pages\|element [--id X]` | Reads the open document |
 | `…/skills/inkscape/scripts/ink.sh check` | Status report |
+| `…/skills/image/scripts/image_ops.py check` · `info FILE…` | Status report; size and metadata of pictures |
 | `…/scripts/env_detect [app]` | Environment detection |
 | `…/scripts/media-config path\|show\|get\|setup-status\|learnings-path` | Reads the configuration |
 

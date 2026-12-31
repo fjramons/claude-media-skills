@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# image self-tests: PASS/FAIL/SKIP lines. Pictures are generated; nothing is downloaded except
+# Pillow (uv). Checks with a real program are skipped when it is not installed.
+set -uo pipefail
+D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLUGIN="$(cd "$D/../../.." && pwd)"
+command -v uv >/dev/null || { echo "SKIP image.*: uv not installed"; exit 0; }
+T=$(mktemp -d "${TMPDIR:-/tmp}/image-selftest.XXXXXX"); trap 'rm -rf -- "${T:?}"' EXIT
+export XDG_CONFIG_HOME="$T/config"
+W="$T/fotos ñ, prueba"; mkdir -p "$W"
+I() { "$D/image_ops.py" "$@"; }
+ok() { echo "PASS image.$1"; }
+ko() { echo "FAIL image.$1: ${2:0:300}"; }
+rc() { local name=$1 want=$2 out got; shift 2; out=$("$@" 2>&1); got=$?; [[ $got -eq $want ]] && ok "$name" || ko "$name" "exit $got, expected $want: ${out: -200}"; }
+pil() { uv run -q --no-project --with 'pillow>=11,<13' python -I - "$@"; }
+sum() { cksum < "$1"; }
+
+pil "$W" <<'P' || { ko "generate" "cannot create the test pictures"; exit 0; }
+import sys
+from PIL import Image, ImageCms, ImageDraw
+d = sys.argv[1]
+im = Image.new("RGB", (600, 400), (90, 110, 130))
+dr = ImageDraw.Draw(im); dr.rectangle((0, 0, 299, 399), fill=(60, 60, 60)); dr.ellipse((350, 100, 500, 250), fill=(200, 60, 40))
+ex = Image.Exif(); ex[272] = "TestCam"; ex.get_ifd(0x8825).update({1: "N", 2: (40.0, 25.0, 0.0), 3: "W", 4: (3.0, 42.0, 0.0)})
+im.save(f"{d}/foto uno.jpg", quality=95, exif=ex, icc_profile=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+ex = Image.Exif(); ex[274] = 6; ex[272] = "TestCam"; im.save(f"{d}/girada.jpg", quality=95, exif=ex)
+im.resize((300, 200)).save(f"{d}/dos.png")
+s = Image.new("RGBA", (400, 400), (0, 0, 0, 0)); ImageDraw.Draw(s).rectangle((150, 100, 249, 299), fill=(255, 0, 0, 255)); s.save(f"{d}/sujeto.png")
+P
+A="$W/foto uno.jpg"; before=$(sum "$A")
+
+# --- without any program: requests are checked first
+out=$(I info "$A" 2>&1); [[ $out == *'"gps": true'* && $out == *TestCam* && $out == *RESULT_OK* ]] && ok "info" || ko "info" "$out"
+rc "refuse-original-as-output" 2 I edit "$A" -o "$A"
+ln -s "$A" "$W/enlace.jpg"; rc "refuse-original-through-link" 2 I edit "$A" -o "$W/enlace.jpg"; rm "$W/enlace.jpg"
+rc "refuse-existing-output" 3 I edit "$A" -o "$W/dos.png"
+rc "refuse-missing-file" 2 I edit "$W/nada.jpg" -o "$W/x.jpg"
+rc "refuse-raw-in-edit" 2 I edit "$W/a.nef" -o "$W/x.jpg"
+rc "refuse-box-outside" 2 I erase "$A" -o "$W/x.jpg" --box 590,0,50,50
+rc "cutout-asks-before-download" 3 env REMBG_HOME="$T/nomodel" "$D/image_ops.py" cutout "$A" -o "$W/x.png"
+echo '[["file.save", {"path": "/x"}]]' > "$T/bad.json"; cp "$A" "$T/fake.psd"
+rc "psd-refuses-file-commands" 2 I psd "$T/fake.psd" -o "$T/x.psd" --ops "$T/bad.json"
+
+out=$(I sheet "$A" "$W/sujeto.png" "$W/girada.jpg" -o "$T/hoja.jpg" 2>&1)
+px=$(pil "$T/hoja.jpg" <<'P'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB"); r, g, b = im.getpixel((770, 40)); print("magenta" if r > 230 and g < 40 and b > 230 else f"{im.size} {r},{g},{b}")
+P
+)
+[[ $px == magenta && $out == *'"count": 3'* ]] && ok "sheet-shows-transparency" || ko "sheet-shows-transparency" "$px $out"
+
+# --- a program that is missing, and one that fails
+FB="$T/bin"; mkdir -p "$FB"
+for t in bash sh env cat sed awk grep head tail tr cut uname dirname basename seq sort mktemp python3 uv stat bwrap; do p=$(command -v "$t") && ln -sf "$p" "$FB/$t"; done
+rc "missing-program" 5 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
+if [[ -e $FB/bwrap ]]; then
+  printf '#!/bin/sh\necho "GIMP 3.2.8"\nexit 1\n' > "$FB/gimp"; cp "$FB/gimp" "$FB/gimp-console"; chmod +x "$FB/gimp" "$FB/gimp-console"
+  rc "failing-program" 1 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
+  rm "$FB/bwrap"
+  rc "no-sandbox-needs-consent" 4 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
+else echo "SKIP image.sandbox: bwrap not installed"; fi
+[[ ! -e $W/x.jpg && ! -e $W/x.png ]] && ok "no-output-after-failure" || ko "no-output-after-failure" "a file was left behind"
+
+# --- real programs
+found() { [[ $("$PLUGIN/scripts/env_detect" "$1") == '{"found": true'* ]]; }
+r=$(I check 2>&1 | tail -1); [[ $r == "STATUS "* ]] && ok "check" || ko "check" "$r"
+if found gimp; then
+  out=$(I edit "$A" -o "$W/e.jpg" -o "$W/e.xcf" --crop 300,0,300,400 --resize 150x150 --exposure 0.5 --saturation 1.2 --sharpen 0.4 --strip-metadata 2>&1)
+  [[ $out == *RESULT_OK* && $out == *'"size": [112, 150]'* ]] && ok "edit" || { [[ $out == *'"size": [113, 150]'* ]] && ok "edit" || ko "edit" "$out"; }
+  out=$(I info "$W/e.jpg" 2>&1); [[ $out == *'"gps": false'* && $out == *'"camera": null'* && $out == *'"color_profile": true'* ]] && ok "strip-metadata" || ko "strip-metadata" "$out"
+  I edit "$A" -o "$W/meta.jpg" -o "$W/meta.png" -o "$W/meta.webp" -o "$W/meta.tif" >/dev/null 2>&1
+  out=$(I info "$W"/meta.* 2>&1); [[ $(grep -c '^{.*"gps": true, "camera": "TestCam", "color_profile": true' <<< "$out") -eq 4 ]] && ok "keeps-metadata-and-profile" || ko "keeps-metadata-and-profile" "$out"
+  out=$(I edit "$W/girada.jpg" -o "$W/g.jpg" 2>&1; I info "$W/g.jpg"); [[ $out == *'"shown_size": [400, 600]'* && $out == *TestCam* ]] && ok "exif-rotation" || ko "exif-rotation" "$out"
+  mkdir "$W/lote"; cp "$A" "$W/dos.png" "$W/lote/"; echo broken > "$W/lote/rota.jpg"
+  out=$(I batch "$W/lote" -o "$W/salida" --ext webp --resize 100x100 --fit cover 2>&1); c=$?
+  [[ $c -eq 1 && $out == *rota.jpg* && $out != *RESULT_OK* && -s "$W/salida/dos.webp" && -s "$W/salida/foto uno.webp" ]] && ok "batch-survives-broken-file" || ko "batch-survives-broken-file" "$c $out"
+  echo '{"size":[640,360],"background":"foto uno.jpg","items":[{"image":"sujeto.png","x":400,"y":60,"h":300},{"text":"¡Ñandú & «sol»!","x":20,"y":20,"size":300,"max_w":300}]}' > "$W/spec.json"
+  out=$(I compose "$W/spec.json" -o "$W/mini.png" 2>&1)
+  [[ $out == *'"box": [400, 60, 150, 300]'* && $out == *'"inside": true'* ]] && ok "compose-trims-and-fits" || ko "compose-trims-and-fits" "$out"
+else echo "SKIP image.edit: GIMP not installed"; fi
+if found photocraft; then
+  out=$(I erase "$A" -o "$W/b.png" --box 340,90,170,170 2>&1)
+  out2=$(I cutout "$A" -o "$W/pc.png" --model photocraft 2>&1); [[ $? -le 1 && ( $out2 == *'"transparent": true'* || $out2 == *"no subject"* ) ]] && ok "cutout-photocraft" || ko "cutout-photocraft" "$out2"
+  px=$(pil "$W/b.png" <<'P'
+import sys
+from PIL import Image
+r, g, b = Image.open(sys.argv[1]).convert("RGB").getpixel((425, 175)); print("clean" if r < 130 else f"{r},{g},{b}")
+P
+)
+  [[ $px == clean ]] && ok "erase" || ko "erase" "$px $out"
+else echo "SKIP image.erase: PhotoCraft not installed"; fi
+if found upscayl && [[ -e /dev/dri/renderD128 ]]; then
+  out=$(I upscale "$W/sujeto.png" -o "$W/u.png" --scale 2 --model upscayl-lite-4x 2>&1)
+  [[ $out == *'"size": [800, 800], "mode": "RGBA"'* && $out == *'"transparent": true'* ]] && ok "upscale-keeps-transparency" || ko "upscale-keeps-transparency" "$out"
+else echo "SKIP image.upscale: Upscayl or a GPU not available"; fi
+if found darktable; then
+  echo "not a raw" > "$W/falso.nef"; rc "develop-refuses-fake-raw" 1 I develop "$W/falso.nef" -o "$W/r.jpg"
+else echo "SKIP image.develop: darktable not installed"; fi
+[[ $(sum "$A") == "$before" ]] && ok "original-untouched" || ko "original-untouched" "the original changed"
+left=$(ls -d "${XDG_CACHE_HOME:-$HOME/.cache}"/claude-media-skills/image/job-* 2>/dev/null | wc -l); [[ $left -eq 0 ]] && ok "staging-removed" || ko "staging-removed" "$left folders left"

@@ -8,6 +8,7 @@ installed on your own computer, safely:
 | **inkscape** | Create and edit SVG (logos, titles, thumbnails), trace bitmaps, export PNG/PDF/EPS, live editing in a dedicated window. Runs Inkscape **sandboxed** (no network, one folder) and sanitises third-party SVG. | Inkscape ≥ 1.4 (Flatpak recommended on Linux) |
 | **blender** | Model, light and render with Blender, live through the MCP add-on or headless; unattended overnight renders with retries and post-processing. | Blender ≥ 5.0; optional blender-mcp add-on |
 | **kdenlive** | Analyse and normalise footage, build editable `.kdenlive` projects (cuts, transitions, titles, music, subtitles) and export for YouTube, vertical shorts, archive or messaging. | Kdenlive (26.08 tested) with melt, FFmpeg |
+| **image** | Crop, light, colour, formats and whole folders of photos; background removal, enlarging, object removal, thumbnails and collages, layered PSD, RAW development. Every program runs without network on copies. | GIMP ≥ 3; optional darktable, Upscayl, PhotoCraft; `uv` |
 | **voiceover** | Local text-to-speech (Piper on CPU; Kokoro on GPU on demand) for narration, voice-overs and "read this to me". | `uv`, FFmpeg |
 | **transcribe** | Local transcription with faster-whisper: `.txt`, `.srt`, `.vtt` and word-timed `.json` next to the original; summaries and minutes on top. | `uv`, FFmpeg; NVIDIA GPU optional |
 
@@ -62,6 +63,8 @@ edit it by hand:
 | `MEDIA_SCRATCH_DIR` | Folder for throw-away tests | `~/tmp/claude-media` |
 | `MEDIA_KEEP_DIR` | Where to keep work when there is no project folder | asked the first time |
 | `INKSCAPE_DENY_WORKDIRS` | Extra folders Inkscape must never be given as a whole (`:`-separated), e.g. the root of a synced drive. Subfolders stay allowed; a `*` also matches `/`, so avoid a trailing `/*` | — |
+| `MEDIA_IMAGE_WORK_DIR` | The only folder PhotoCraft's MCP server can write in | `~/.local/share/claude-media-skills/image-work` |
+| `MEDIA_IMAGE_READ_ROOTS` | Extra folders it can read (`:`-separated), besides the project | — |
 | `BLENDER_MCP_PORT` | Port of the Blender MCP add-on | `9876` |
 | `MEDIA_FORCE_ENCODER` | `nvenc`, `videotoolbox`, `vaapi` or `software` | auto |
 | `ACCEPTED_LIMITATIONS_<SKILL>` | What you agreed to run without (e.g. `no-sandbox`) | — |
@@ -74,7 +77,7 @@ Voice preferences (favourite voices) are stored in `~/.config/claude-media-skill
 ## Permissions
 
 The plugin ships a hook that lets a few **read-only** commands run without a prompt (Inkscape
-`check`, live `ping`/`inspect`, environment detection, config queries). Everything that changes a
+`check`, live `ping`/`inspect`, image `check`/`info`, environment detection, config queries). Everything that changes a
 document, exports, installs or renders keeps the normal permission prompt. See
 [`docs/permissions.md`](docs/permissions.md).
 
@@ -84,11 +87,12 @@ document, exports, installs or renders keeps the normal permission prompt. See
 | --- | --- | --- |
 | faster-whisper `large-v3-turbo` | 1.6 GB | first transcription (asked first) |
 | Piper voice | 60–120 MB each | first use of each voice |
+| rembg model for background removal | 179 MB + packages | first cut-out (asked first) |
 | Kokoro + PyTorch | several GB | only if you choose a Kokoro voice (asked first) |
 
 Uninstalling the plugin leaves your config folder, the model caches (`~/.cache/huggingface`,
-`~/.cache/piper-voices`, `uv` cache) and Inkscape's dedicated profile
-(`~/.local/share/inkscape-claude`); delete them by hand if you want.
+`~/.cache/piper-voices`, `uv` cache), `~/.cache/claude-media-skills`, `~/.local/share/claude-media-skills` and Inkscape's
+dedicated profile (`~/.local/share/inkscape-claude`); delete them by hand if you want.
 
 ## Security notes
 

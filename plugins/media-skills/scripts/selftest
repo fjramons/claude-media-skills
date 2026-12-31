@@ -3,7 +3,7 @@
 # never installs anything, never touches the user's config (XDG_CONFIG_HOME is redirected).
 #
 #   selftest            # all sections
-#   selftest SECTION…   # core config hook envdetect inkscape kdenlive voiceover transcribe blender
+#   selftest SECTION…   # core config hook envdetect inkscape kdenlive voiceover transcribe blender image mcp
 #
 # Prints "PASS name" / "FAIL name: detail" / "SKIP name: reason" and a summary; exit 1 on any FAIL.
 set -uo pipefail
@@ -72,7 +72,10 @@ if sec hook; then
   IL="$SK/inkscape/scripts/inklive.py"
   [[ $(hk "python3 -I \"$IL\" ping") == *'"allow"'* ]] && ok "hook.allow-ping" || ko "hook.allow-ping" ""
   [[ $(hk "python3 -I \"$IL\" inspect element --id a") == *'"allow"'* ]] && ok "hook.allow-inspect" || ko "hook.allow-inspect" ""
-  for c in "python3 -I \"$IL\" edit --xpath x --op remove" "python3 -I \"$IL\" action quit" \
+  IM="$SK/image/scripts/image_ops.py"
+  [[ $(hk "\"$IM\" check") == *'"allow"'* && $(hk "\"$IM\" info \"/a b/c.jpg\"") == *'"allow"'* ]] && ok "hook.allow-image-readonly" || ko "hook.allow-image-readonly" ""
+  for c in "\"$IM\" edit a.jpg -o b.jpg" "\"$IM\" info" "\"$IM\" info a.jpg; id" "/elsewhere/image_ops.py check" \
+           "python3 -I \"$IL\" edit --xpath x --op remove" "python3 -I \"$IL\" action quit" \
            "python3 -I \"$IL\" export /tmp/x.png" "python3 -I \"$IL\" ping && rm -rf /tmp/x" \
            "python3 -I \"$IL\" ping | sh" "python3 -I /elsewhere/skills/inkscape/scripts/inklive.py ping" \
            "python3 -I \"$IL\" ping \$(id)" "\"$HERE/media-config\" set MEDIA_X 1"; do
@@ -175,8 +178,23 @@ PY
   [[ $? -eq 4 ]] && ok "inkscape.unsandboxed-needs-approval" || ko "inkscape.unsandboxed-needs-approval" "ran without approval"
 fi
 
+# ------------------------------------------------------------------ MCP launcher (nothing is started)
+if sec mcp; then
+  FB="$TMP/mcpbin"; mkdir -p "$FB" "$TMP/project" "$TMP/work"
+  for t in bash sh cat sed awk grep head tail tr cut uname dirname basename seq sort mktemp python3 stat; do
+    p=$(command -v "$t") && ln -sf "$p" "$FB/$t"
+  done
+  ml() { env PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/none" MEDIA_IMAGE_WORK_DIR="$TMP/work" CLAUDE_PROJECT_DIR="$1" python3 -I "$HERE/mcp-launch" photocraft --print 2>&1; }
+  ml "$TMP/project" >/dev/null; [[ $? -eq 5 ]] && ok "mcp.not-installed" || ko "mcp.not-installed" "expected exit 5"
+  printf '#!/bin/sh\necho "PhotoCraft 0.25.0"\n' > "$FB/photocraft"; cp "$FB/photocraft" "$FB/photocraft-cli"; chmod +x "$FB/photocraft" "$FB/photocraft-cli"
+  out=$(ml "$TMP/project")
+  [[ $out == *"--headless"* && $out == *"read-root\", \"$TMP/project\""* && $out == *"write-root\", \"$TMP/work\"]"* ]] \
+    && ok "mcp.roots" || ko "mcp.roots" "$out"
+  out=$(ml "$HOME"); [[ $out == *"too wide"* && $out != *"read-root\", \"$HOME\""* ]] && ok "mcp.home-not-shared" || ko "mcp.home-not-shared" "$out"
+fi
+
 # ------------------------------------------------------------------ per-skill hooks (added by each skill)
-for s in kdenlive voiceover transcribe blender; do
+for s in kdenlive voiceover transcribe blender image; do
   if sec "$s"; then
     t="$SK/$s/scripts/selftest.sh"
     if [[ -x $t ]]; then

@@ -1,6 +1,6 @@
 # Shared rules for the media-skills skills
 
-Every skill in this plugin (inkscape, blender, kdenlive, voiceover, transcribe) follows these
+Every skill in this plugin (inkscape, blender, kdenlive, image, voiceover, transcribe) follows these
 rules. Each SKILL.md points here; read the section you need when it applies.
 
 Paths below use `${CLAUDE_PLUGIN_ROOT}`, the plugin folder (already expanded in this file when it

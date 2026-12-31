@@ -3,7 +3,8 @@
 # beyond bash >= 3.2 and coreutils; works on Linux and macOS. Never installs anything.
 #
 #   env_detect            # full report
-#   env_detect APP        # only one app: inkscape | kdenlive | blender | melt
+#   env_detect APP        # only one app: inkscape | kdenlive | blender | melt |
+#                         # gimp | darktable | photocraft | upscayl
 #
 # Test hooks (used by selftest): ENV_DETECT_APPS_DIRS overrides the macOS app folders,
 # ENV_DETECT_HOME_APPS overrides the Linux AppImage folders. Fake binaries on PATH work too.
@@ -31,6 +32,10 @@ app_spec() {
     inkscape) echo "org.inkscape.Inkscape|org.inkscape.Inkscape|Inkscape|inkscape|Contents/MacOS/inkscape" ;;
     kdenlive) echo "org.kde.kdenlive|org.kde.Kdenlive|kdenlive|kdenlive|Contents/MacOS/kdenlive" ;;
     blender)  echo "org.blender.Blender|org.blenderfoundation.blender|Blender|blender|Contents/MacOS/Blender" ;;
+    gimp)     echo "org.gimp.GIMP|org.gimp.gimp|GIMP|gimp|Contents/MacOS/gimp" ;;
+    darktable) echo "org.darktable.Darktable|org.darktable|darktable|darktable|Contents/MacOS/darktable" ;;
+    photocraft) echo "ai.storyteller.photocraft|ai.storyteller.photocraft|PhotoCraft|photocraft|Contents/MacOS/photocraft" ;;
+    upscayl)  echo "org.upscayl.Upscayl|org.upscayl.Upscayl|Upscayl|upscayl|Contents/MacOS/Upscayl" ;;
     melt)     echo "|||melt|" ;;
   esac
 }

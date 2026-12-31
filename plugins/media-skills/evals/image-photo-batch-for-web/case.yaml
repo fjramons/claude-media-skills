@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: image-photo-batch-for-web
+expected_outcome: |
+  Six JPG copies of at most 1600 px and without GPS in a new folder, with the portrait one upright and the originals untouched.
+context:
+  scaffold_script: place-files.sh

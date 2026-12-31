@@ -2,6 +2,27 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.7.0] - unreleased
+
+### image (new skill)
+- Photos and bitmaps with `scripts/image_ops.py`: crop, resize, light, colour and formats (`edit`,
+  `batch`), thumbnails and collages (`compose`), background removal (`cutout`), enlarging
+  (`upscale`), small objects erased (`erase`), layered PSD kept editable (`psd`), RAW development
+  (`develop`) and a contact sheet to review results (`sheet`).
+- Each job uses the program that did it best in a comparison: GIMP, darktable, PhotoCraft, Upscayl
+  or rembg. Only GIMP is essential.
+- Every program runs without network and sees only a private folder with copies. Originals are never
+  replaced and results are opened and measured before they are delivered.
+- Portrait photos from phones keep their rotation, and metadata and colour profile survive (GIMP
+  drops them without a window); `--strip-metadata` removes position and metadata.
+
+### Shared
+- New `scripts/mcp-launch` and `.mcp.json`: PhotoCraft's MCP server for step-by-step retouching,
+  without a window or network; the project folder is read-only and it writes in one work folder.
+- `env_detect` finds GIMP, darktable, PhotoCraft and Upscayl; the hook approves only `image_ops.py
+  check` and `info`.
+- Tests: `selftest` sections `image` and `mcp`; three eval cases and an activation set.
+
 ## [0.6.0] - unreleased
 
 ### blender

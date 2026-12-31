@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""mcp-launch photocraft [--print] - start PhotoCraft's MCP server (stdio), headless and confined.
+
+  read:  the project folder ($CLAUDE_PROJECT_DIR, else the current folder) + MEDIA_IMAGE_READ_ROOTS
+         (':'-separated), mounted READ-ONLY so an original cannot be overwritten
+  write: one folder, MEDIA_IMAGE_WORK_DIR (default ~/.local/share/claude-media-skills/image-work)
+No network. The home folder itself and / are never shared: start Claude in the project folder.
+--print shows the command instead of running it. Exit codes: 2 usage, 5 not installed.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True  # never write __pycache__ inside the plugin
+sys.path.insert(0, str(HERE / "lib"))
+import mediaconfig  # noqa: E402
+
+
+def warn(msg):
+    print(f"[mcp-launch] WARNING: {msg}", file=sys.stderr)
+
+
+def die(msg, code):
+    print(f"[mcp-launch] ERROR: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
+    if argv not in (["photocraft"], ["photocraft", "--print"]):
+        die("usage: mcp-launch photocraft [--print]", 2)
+    r = subprocess.run(["bash", str(HERE / "env_detect"), "photocraft"], capture_output=True, text=True)
+    info = json.loads(r.stdout or "{}")
+    if not info.get("found"):
+        die("photocraft is not installed", 5)
+    home = Path.home().resolve()
+    work = Path(mediaconfig.get("MEDIA_IMAGE_WORK_DIR", "") or home / ".local/share/claude-media-skills/image-work").expanduser().resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    read = [work]
+    for p in [os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd(), *mediaconfig.get("MEDIA_IMAGE_READ_ROOTS", "").split(":")]:
+        if not p:
+            continue
+        d = Path(p).expanduser().resolve()
+        if d == home or d in home.parents:
+            warn(f"{d} is too wide to share: only the work folder is available")
+        elif not d.is_dir():
+            warn(f"folder not found, skipped: {d}")
+        elif d not in read:
+            read.append(d)
+    if info["kind"] == "flatpak":
+        cmd = ["flatpak", "run", "--sandbox", *[f"--filesystem={d}:ro" for d in read[1:]], f"--filesystem={work}",
+               "--command=photocraft-cli", info["path"]]
+    else:
+        cli = shutil.which("photocraft-cli") or str(Path(info["path"]).parent / "photocraft-cli")
+        if not os.path.exists(cli):
+            die("photocraft-cli was not found next to PhotoCraft", 5)
+        cmd = [cli]
+    cmd += ["mcp", "--headless"]
+    for d in read:
+        cmd += ["--automation-read-root", str(d)]
+    cmd += ["--automation-write-root", str(work)]
+    if "--print" in argv:
+        print(json.dumps(cmd))
+        return 0
+    os.execvp(cmd[0], cmd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

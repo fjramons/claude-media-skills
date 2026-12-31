@@ -1,0 +1,82 @@
+[
+ {
+  "query": "quítale el fondo a esta foto del producto, la quiero en png transparente",
+  "should_trigger": true
+ },
+ {
+  "query": "tengo 80 fotos HEIC del iphone, pásamelas a jpg y que no pasen de 2000 px",
+  "should_trigger": true
+ },
+ {
+  "query": "hazme una miniatura para youtube con esta foto mía y el título «3 errores con Helm»",
+  "should_trigger": true
+ },
+ {
+  "query": "esta foto del abuelo es pequeñísima, ¿la puedes ampliar sin que quede borrosa?",
+  "should_trigger": true
+ },
+ {
+  "query": "revélame los CR2 de la carpeta boda, que se parezcan a lo que vi en la cámara",
+  "should_trigger": true
+ },
+ {
+  "query": "borra el cable que cruza el cielo en playa.jpg",
+  "should_trigger": true
+ },
+ {
+  "query": "make these product photos brighter and crop them square",
+  "should_trigger": true
+ },
+ {
+  "query": "remove the location from these pictures before I post them",
+  "should_trigger": true
+ },
+ {
+  "query": "cambia el texto del titular en cartel.psd sin perder las capas",
+  "should_trigger": true
+ },
+ {
+  "query": "junta estas cuatro fotos en un collage de 2x2 con un borde blanco",
+  "should_trigger": true
+ },
+ {
+  "query": "vectoriza este logo en png para poder ampliarlo",
+  "should_trigger": false
+ },
+ {
+  "query": "hazme un logo sencillo para mi podcast, en svg",
+  "should_trigger": false
+ },
+ {
+  "query": "saca un fotograma del minuto 3 de este vídeo",
+  "should_trigger": false
+ },
+ {
+  "query": "ponle un título animado a este clip",
+  "should_trigger": false
+ },
+ {
+  "query": "renderiza esta escena con luz de atardecer",
+  "should_trigger": false
+ },
+ {
+  "query": "saca los datos de esta foto del tique a una tabla",
+  "should_trigger": false
+ },
+ {
+  "query": "junta estas fotos escaneadas en un solo PDF",
+  "should_trigger": false
+ },
+ {
+  "query": "¿qué se ve en esta captura de pantalla?",
+  "should_trigger": false
+ },
+ {
+  "query": "pon una foto de un centro de datos en la diapositiva 3",
+  "should_trigger": false
+ },
+ {
+  "query": "escribe el CSS para que las imágenes de la galería se vean cuadradas",
+  "should_trigger": false
+ }
+]

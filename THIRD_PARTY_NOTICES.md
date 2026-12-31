@@ -40,6 +40,10 @@ licence before commercial use.
 | Inkscape | GPL-2.0-or-later | inkscape |
 | Kdenlive / MLT | GPL-3.0 / LGPL-2.1 | kdenlive |
 | Blender | GPL-3.0-or-later | blender |
+| GIMP, darktable | GPL-3.0-or-later | image |
+| PhotoCraft | see its repository | image |
+| Upscayl and its bundled models | AGPL-3.0; each model has its own licence | image |
+| rembg / IS-Net model | MIT / Apache-2.0 | image |
 | blender-mcp add-on | see its repository | blender (live mode) |
 | FFmpeg | LGPL/GPL depending on the build | kdenlive, voiceover, transcribe |
 | faster-whisper / Whisper models | MIT | transcribe |
