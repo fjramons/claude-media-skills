@@ -68,7 +68,9 @@ if [[ -e $FB/bwrap ]]; then
   rc "no-sandbox-needs-consent" 4 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
 else echo "SKIP image.sandbox: bwrap not installed"; fi
 # a stand-in for rembg (nothing is downloaded): keeps an ellipse; the rest of uv is the real one
-mkdir -p "$T/rembg/models/isnet-general-use" "$T/fakeuv"; UV=$(command -v uv)
+mkdir -p "$T/rembg/models/isnet-general-use" "$T/fakeuv"
+rc "cutout-asks-for-packages-too" 3 env REMBG_HOME="$T/rembg" "$D/image_ops.py" cutout "$A" -o "$W/x.png"
+mkdir "$T/rembg/uv"; UV=$(command -v uv)
 cat > "$T/fakeuv/uv" <<F
 #!/bin/bash
 [[ "\$*" == *cutout.py* ]] || exec "$UV" "\$@"

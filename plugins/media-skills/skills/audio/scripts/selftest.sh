@@ -50,6 +50,23 @@ else echo "SKIP audio.clean-deepfilter: not downloaded"; fi
 if A check | grep -q '^Demucs.*: downloaded'; then
   out=$(A separate "$W/musica.wav" -o "$W/sep" 2>&1); j '[x["stem"] for x in d["outputs"]]==["voice","music"] and d["outputs"][0]["lufs"] < d["outputs"][1]["lufs"]-10' <<< "$out" && ok "separate" || ko "separate" "$out"
 else echo "SKIP audio.separate: Demucs not downloaded"; fi
+# a stand-in for Demucs in an empty cache: nothing is downloaded
+mkdir -p "$T/uvbin"; cat > "$T/uvbin/uv" <<'F'
+#!/bin/bash
+while [[ $# -gt 1 ]]; do [[ $1 == -o ]] && o=$2; shift; done
+[[ $UV_CACHE_DIR == */claude-media-skills/demucs/uv ]] || exit 9
+mkdir -p "$UV_CACHE_DIR" "$o/htdemucs/in"; head -c 3000000 /dev/zero > "$UV_CACHE_DIR/torch"
+cp "$1" "$o/htdemucs/in/vocals.wav"; cp "$1" "$o/htdemucs/in/no_vocals.wav"
+F
+chmod +x "$T/uvbin/uv"
+S() { env PATH="$T/uvbin:$PATH" XDG_CACHE_HOME="$T/cache" python3 "$D/audio_ops.py" separate "$W/musica.wav" "$@"; }
+C() { env XDG_CACHE_HOME="$T/cache" "$D/../../../scripts/media-cleanup" "$@"; }
+mkdir -p "$T/cache/claude-media-skills/demucs"; touch "$T/cache/claude-media-skills/demucs/ready"
+rc "separate-asks-with-packages-elsewhere" 3 S -o "$W/s0"
+out=$(S -o "$W/s1" --install 2>&1); j 'd["cleanup"]["id"]=="demucs" and d["cleanup"]["mb"]==3' <<< "$out" && ok "separate-offers-cleanup" || ko "separate-offers-cleanup" "$out"
+[[ -z $(ls -A "$T/cache/claude-media-skills/audio") ]] && ok "no-working-files-left" || ko "no-working-files-left" "$(ls -A "$T/cache/claude-media-skills/audio")"
+C keep demucs >/dev/null; out=$(S -o "$W/s2" 2>&1); j '"cleanup" not in d' <<< "$out" && ok "separate-respects-keep" || ko "separate-respects-keep" "$out"
+C remove demucs >/dev/null; [[ ! -e "$T/cache/claude-media-skills/demucs" && -s "$W/s1/musica_voice.wav" ]] && ok "demucs-removed-results-kept" || ko "demucs-removed-results-kept" ""
 mkdir -p "$T/fakebin"; printf '#!/bin/sh\necho "cannot open a socket" >&2\nexit 1\n' > "$T/fakebin/ffprobe"; chmod +x "$T/fakebin/ffprobe"
 out=$(PATH="$T/fakebin:$PATH" A analyze "$V" 2>&1); c=$?
 [[ $c -eq 1 && $out == *"could not run"*"cannot open a socket"* && $out != *"no sound"* ]] && ok "ffprobe-that-cannot-start" || ko "ffprobe-that-cannot-start" "exit $c: $out"

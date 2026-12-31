@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent.parent.parent
+sys.dont_write_bytecode = True  # nothing is written inside the plugin
 sys.path.insert(0, str(PLUGIN_DIR / "scripts" / "lib"))
 import mediaconfig  # noqa: E402
 

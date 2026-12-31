@@ -14,6 +14,9 @@ tested: `references/security.md`.
 Shared rules for all media skills (language, configuration, first-run setup, improving the
 skills): `${CLAUDE_PLUGIN_ROOT}/references/common.md`. Read its section when it applies.
 
+**Before finishing, leave nothing behind** (`common.md` §4): delete your own temporary files, ask
+about anything doubtful, and if a result has a `cleanup` field, offer to delete that download.
+
 ## Scripts
 
 Scripts live in `${CLAUDE_SKILL_DIR}/scripts/`. The path may contain spaces: **always quote it**.

@@ -29,6 +29,7 @@ None has people, buildings, vehicles in quantity or data-centre equipment. For t
    script (`blender/scripts/`), so that the project does not depend on where the skill is installed:
    ```python
    import os, sys
+   sys.dont_write_bytecode = True   # no __pycache__ left in the project
    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
    import import_object
    holder = import_object.load(os.path.join(PROJECT, "assets", "models", "NAME"))

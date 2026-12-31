@@ -71,6 +71,31 @@ if sec config; then  # every skill's own keys must be readable (an unknown prefi
   [[ -z $bad ]] && ok "config.key-prefix-per-skill" || ko "config.key-prefix-per-skill" "ignored:$bad"
 fi
 
+# ------------------------------------------------------------------ what the skills leave on disk
+if sec cleanup; then
+  K="$TMP/clean up"; M="$K/cache/claude-media-skills"; H="$K/cache/huggingface/hub"
+  CL() { env -u HF_HOME -u HF_HUB_CACHE -u PIPER_VOICES XDG_CACHE_HOME="$K/cache" XDG_DATA_HOME="$K/share" XDG_CONFIG_HOME="$K/config" MEDIA_SKILLS_CONFIG="$K/config/c.env" "$HERE/media-cleanup" "$@"; }
+  mkdir -p "$M"/image/job-old "$M"/image/job-new "$M"/image/rembg "$M"/audio/audio-old "$M"/demucs/uv "$H/models--x--faster-whisper-y/s" "$H/blobs" "$K/share/claude-media-skills/image-work"
+  for f in "$M/image/rembg/m" "$M/demucs/uv/a" "$H/blobs/b" "$M/image/job-old/x"; do head -c 2000000 /dev/zero > "$f"; done
+  ln "$M/demucs/uv/a" "$M/demucs/uv/same"; ln -s ../../blobs/b "$H/models--x--faster-whisper-y/s/model.bin"
+  echo mine > "$K/share/claude-media-skills/image-work/photo.txt"
+  touch -t 202001010000 "$M/image/job-old" "$M/audio/audio-old"
+  before=$(cd "$K" && find . | sort | cksum); out=$(CL list)
+  [[ $before == "$(cd "$K" && find . | sort | cksum)" ]] && ok "cleanup.list-only-reads" || ko "cleanup.list-only-reads" "something changed"
+  python3 -c 'import json,sys
+x={i.get("id") or i["skill"]:i for i in json.loads(sys.argv[1].split("RESULT_OK ")[1])["items"]}
+assert set(x)=={"leftovers","demucs","rembg","transcribe","image"}, set(x)
+assert len(x["leftovers"]["paths"])==2 and x["demucs"]["mb"]<3 and 1.9<x["transcribe"]["mb"]<3, x' "$out" 2>/dev/null && ok "cleanup.real-sizes" || ko "cleanup.real-sizes" "$out"
+  CL remove leftovers >/dev/null; [[ ! -e $M/image/job-old && ! -e $M/audio/audio-old && -d $M/image/job-new && -s $M/image/rembg/m ]] && ok "cleanup.leftovers-spare-running-jobs" || ko "cleanup.leftovers-spare-running-jobs" "$(ls "$M"/*)"
+  bad=""; for x in transcribe image shared ../x /tmp ""; do CL remove "$x" >/dev/null 2>&1; [[ $? -eq 2 ]] || bad="$bad '$x'"; done; CL remove >/dev/null 2>&1; [[ $? -eq 2 ]] || bad="$bad none"
+  [[ -z $bad ]] && ok "cleanup.only-known-ids" || ko "cleanup.only-known-ids" "accepted:$bad"
+  CL keep rembg >/dev/null; CL list | grep -q 'rembg.*keeps it' && ok "cleanup.keep" || ko "cleanup.keep" "$(CL list)"
+  CL remove demucs rembg >/dev/null; [[ ! -e $M/demucs && ! -e $M/image/rembg && -s $H/blobs/b && -s $K/share/claude-media-skills/image-work/photo.txt ]] && ! CL list | grep -q 'demucs\|rembg' && ok "cleanup.remove-spares-shared" || ko "cleanup.remove-spares-shared" "$(find "$K")"
+  mkdir -p "$K/elsewhere"; echo x > "$K/elsewhere/f"; ln -s "$K/elsewhere" "$M/demucs"; CL remove demucs >/dev/null 2>&1; [[ $? -eq 1 && -s $K/elsewhere/f ]] && ok "cleanup.never-follows-links" || ko "cleanup.never-follows-links" ""
+  bad=""; for s in "$SK"/*/SKILL.md; do grep -q 'leave nothing behind' "$s" || bad="$bad $s"; done
+  [[ -z $bad ]] && ok "cleanup.rule-in-every-skill" || ko "cleanup.rule-in-every-skill" "$bad"
+fi
+
 # ------------------------------------------------------------------ permission hook
 if sec hook; then
   hk() { python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1" \
@@ -82,7 +107,8 @@ if sec hook; then
   [[ $(hk "\"$IM\" check") == *'"allow"'* && $(hk "\"$IM\" info \"/a b/c.jpg\"") == *'"allow"'* ]] && ok "hook.allow-image-readonly" || ko "hook.allow-image-readonly" ""
   AU="$SK/audio/scripts/audio_ops.py"
   [[ $(hk "python3 \"$AU\" check") == *'"allow"'* && $(hk "python3 \"$AU\" analyze \"/a b/c.wav\"") == *'"allow"'* ]] && ok "hook.allow-audio-readonly" || ko "hook.allow-audio-readonly" ""
-  for c in "python3 \"$AU\" clean a.wav -o b.wav" "python3 \"$AU\" analyze" "python3 /elsewhere/audio_ops.py check" "\"$IM\" edit a.jpg -o b.jpg" "\"$IM\" info" "\"$IM\" info a.jpg; id" "/elsewhere/image_ops.py check" \
+  [[ $(hk "\"$HERE/media-cleanup\" list") == *'"allow"'* ]] && ok "hook.allow-cleanup-list" || ko "hook.allow-cleanup-list" ""
+  for c in "\"$HERE/media-cleanup\" remove demucs" "\"$HERE/media-cleanup\" keep demucs" "python3 \"$AU\" clean a.wav -o b.wav" "python3 \"$AU\" analyze" "python3 /elsewhere/audio_ops.py check" "\"$IM\" edit a.jpg -o b.jpg" "\"$IM\" info" "\"$IM\" info a.jpg; id" "/elsewhere/image_ops.py check" \
            "python3 -I \"$IL\" edit --xpath x --op remove" "python3 -I \"$IL\" action quit" \
            "python3 -I \"$IL\" export /tmp/x.png" "python3 -I \"$IL\" ping && rm -rf /tmp/x" \
            "python3 -I \"$IL\" ping | sh" "python3 -I /elsewhere/skills/inkscape/scripts/inklive.py ping" \

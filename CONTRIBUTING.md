@@ -2,7 +2,7 @@
 
 These skills are meant to **improve with use**. Each skill tells Claude to notice lessons while
 working (a correction, a workaround, a new application quirk, a missed trigger), finish the task,
-and then propose the improvement (`plugins/media-skills/references/common.md` §4).
+and then propose the improvement (`plugins/media-skills/references/common.md` §5).
 
 ## Flow for every change
 

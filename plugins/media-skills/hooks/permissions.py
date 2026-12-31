@@ -8,6 +8,7 @@ Allowed without a prompt (exact shape, single command, no shell operators):
   <plugin>/skills/image/scripts/image_ops.py check | info FILE...
   python3 <plugin>/skills/audio/scripts/audio_ops.py check | analyze FILE...
   <plugin>/scripts/env_detect [app]
+  <plugin>/scripts/media-cleanup list
   <plugin>/scripts/media-config path|show|get KEY [DEFAULT]|setup-status SKILL|learnings-path
 
 Everything else (inklive edit/action/export/open, installs, renders...) gets no decision
@@ -63,6 +64,8 @@ def decide(cmd: str, root: str) -> str | None:
         return "image_ops check and info are read-only"
     if first == env_detect and len(argv) <= 2:
         return "env_detect is read-only"
+    if first == real(os.path.join(root, "scripts/media-cleanup")) and argv[1:] == ["list"]:
+        return "media-cleanup list is read-only"
     if first == media_config and len(argv) >= 2:
         sub = argv[1:]
         if sub in (["path"], ["show"], ["learnings-path"]) or (sub[0] == "get" and len(sub) in (2, 3)) \

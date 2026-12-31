@@ -14,10 +14,11 @@ when the script path resolves to this plugin's own copy:
 | `…/skills/image/scripts/image_ops.py check` · `info FILE…` | Status report; size and metadata of pictures |
 | `python3 …/skills/audio/scripts/audio_ops.py check` · `analyze FILE…` | Status report; measures of recordings |
 | `…/scripts/env_detect [app]` | Environment detection |
+| `…/scripts/media-cleanup list` | Shows what the skills have on disk |
 | `…/scripts/media-config path\|show\|get\|setup-status\|learnings-path` | Reads the configuration |
 
 For anything else the hook gives no decision, so Claude Code asks as usual. In particular
-`inklive.py edit|action|export|open`, renders, exports, installs and downloads always prompt
+`inklive.py edit|action|export|open`, renders, exports, installs, downloads and `media-cleanup remove` always prompt
 unless **you** add a rule. Your own `deny` and `ask` rules always win over the hook.
 
 ## Optional rules you may add

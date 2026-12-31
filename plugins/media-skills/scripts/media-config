@@ -17,6 +17,7 @@ import datetime
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # nothing is written inside the plugin
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import mediaconfig as mc  # noqa: E402
 

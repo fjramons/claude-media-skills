@@ -31,6 +31,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parents[2]
 sys.path.insert(0, str(PLUGIN / "scripts" / "lib"))
+import cleanup  # noqa: E402
 import mediaconfig  # noqa: E402
 
 TAG = "[audio]"
@@ -290,7 +291,9 @@ def cmd_clean(a):
 # ---------------------------------------------------------------- separate
 
 def demucs_ready():
-    return (CACHE / "demucs" / "ready").is_file()
+    # "uv" is its own package cache: removing one folder removes everything, even while other
+    # programs (MCP servers run with uvx) keep the shared uv cache busy
+    return (CACHE / "demucs" / "ready").is_file() and (CACHE / "demucs" / "uv").is_dir()
 
 
 def cmd_separate(a):
@@ -306,7 +309,7 @@ def cmd_separate(a):
             "libraries) and an 84 MB model. Ask the user, then repeat with --install", 3)
     home = CACHE / "demucs"
     home.mkdir(parents=True, exist_ok=True)
-    env = os.environ | {"TORCH_HOME": str(home), "HF_HOME": str(home / "hf")}
+    env = os.environ | {"TORCH_HOME": str(home), "HF_HOME": str(home / "hf"), "UV_CACHE_DIR": str(home / "uv")}
     with tempfile.TemporaryDirectory(prefix="audio-", dir=workdir()) as td:
         w = Path(td)
         ff("-i", p, "-map", "0:a:0", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", w / "in.wav")
@@ -317,7 +320,7 @@ def cmd_separate(a):
             warn("Demucs failed on the graphics card or did not start; trying on the processor (slower)")
             r = subprocess.run([*base, "-d", "cpu", str(w / "in.wav")], env=env, capture_output=True, text=True)
         if r.returncode:
-            die("Demucs failed: " + r.stderr[-600:])
+            die("Demucs failed (media-cleanup remove demucs deletes what was downloaded): " + r.stderr[-600:])
         (home / "ready").touch()
         made = {"voice": "vocals", "music": "no_vocals"}
         report = []
@@ -327,7 +330,8 @@ def cmd_separate(a):
             report.append({"path": str(o), "stem": n, "lufs": loudness(o)["lufs"]})
             if report[-1]["lufs"] < -50:
                 warn(f"{o.name} is practically silent")
-    return done(source=str(p), outputs=report)
+    ask = cleanup.offer("demucs")
+    return done(source=str(p), outputs=report, **({"cleanup": ask} if ask else {}))
 
 
 # ---------------------------------------------------------------- master and mix

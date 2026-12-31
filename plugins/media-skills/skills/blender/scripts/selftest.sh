@@ -183,7 +183,7 @@ again=$(ol get amazon:B01 "$T/models"); none=$(ol show google:Nope); ol show sim
 kill "$site" 2>/dev/null; wait "$site" 2>/dev/null
 sed -i 's/"cm": null/"cm": [10, 10, 20]/' "$T/models/Mug_Blue/object.json"
 r=$(PYTHONDONTWRITEBYTECODE=1 "$D/blender.sh" -b --factory-startup --python-expr "
-import sys; sys.path.insert(0, r'$D'); import bpy, import_object
+import sys; sys.dont_write_bytecode = True; sys.path.insert(0, r'$D'); import bpy, import_object
 bpy.ops.wm.read_factory_settings(use_empty=True)
 h = import_object.load(r'$T/models/Mug_Blue'); o = h.children[0]
 z = [(o.matrix_world @ v.co).z for v in o.data.vertices]

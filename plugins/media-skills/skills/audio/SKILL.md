@@ -12,6 +12,9 @@ Shared rules for all media skills (language, configuration and folders, first-ru
 improving the skills): `${CLAUDE_PLUGIN_ROOT}/references/common.md`. Read its section when it
 applies.
 
+**Before finishing, leave nothing behind** (`common.md` §4): delete your own temporary files, ask
+about anything doubtful, and if a result has a `cleanup` field, offer to delete that download.
+
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/scripts/audio_ops.py" check
 python3 "${CLAUDE_SKILL_DIR}/scripts/audio_ops.py" analyze "/path/interview.wav"
@@ -60,7 +63,7 @@ another name; `--force` only after a yes.
 `RESULT_OK {json}` is the last line on success. 1 failed; 2 wrong request; **3 needs the user's
 decision**; 5 program missing. For a download, exit 3 gives its size: tell the user and repeat with
 `--install` after a yes. DeepFilterNet is about 36 MB; Demucs, with PyTorch, is **several GB**, so
-always ask before it. Relay the `WARNING` lines that affect the result.
+always ask before it, and offer to delete it afterwards. Relay the `WARNING` lines that affect the result.
 
 ## With the other skills
 

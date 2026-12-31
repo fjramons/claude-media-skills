@@ -76,6 +76,10 @@ first-run checks again.
 
 Voice preferences (favourite voices) are stored in `~/.config/claude-media-skills/voices.json`.
 
+The skills leave nothing behind: they delete their own temporary files and ask before removing
+anything doubtful or a large download. `plugins/media-skills/scripts/media-cleanup list` shows what
+they have on disk.
+
 ## Permissions
 
 The plugin ships a hook that lets a few **read-only** commands run without a prompt (Inkscape

@@ -2,6 +2,27 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.9.0] - unreleased
+
+### Shared: the skills leave nothing behind
+- New rule for all skills (`common.md` §4): Claude deletes the temporary files it created, and asks
+  about the doubtful ones and about large downloads before finishing.
+- New `scripts/media-cleanup`: `list` shows what the skills have on disk with its real size, `remove`
+  deletes a download or the remains of an interrupted run, and `keep` stops offering it. Models
+  shared with other programs and the user's own files are shown but never removed.
+- After using Demucs, rembg or Kokoro, the result carries a `cleanup` field so that Claude offers to
+  delete them.
+- The scripts no longer leave Python bytecode in the plugin folder.
+
+### audio, image
+- Demucs and rembg keep their packages in their own folder, so one command removes everything even
+  while Claude is open. Copies downloaded with 0.7.0-0.8.1 are not reused: the skill asks before
+  downloading them again. To free the old packages: `uv cache clean demucs torch rembg` and
+  `uv cache prune`, with Claude closed.
+
+### voiceover
+- `--clean-kokoro` removes Kokoro and keeps every Piper voice.
+
 ## [0.8.1] - unreleased
 
 ### image

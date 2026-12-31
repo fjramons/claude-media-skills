@@ -13,6 +13,7 @@ Fish Audio Drama 3 (expressive and cloned voices, user-installed via audio.cpp, 
   uv run voiceover.py --remember-pronunciation es AKS A-K-S [ENGINE]   # respell a word in the audio
   uv run voiceover.py --add-drama-voice NAME clip.wav "transcript"   # save a Drama 3 reference voice
   uv run voiceover.py --clean                            # delete extra voices and Kokoro
+  uv run voiceover.py --clean-kokoro                     # delete only Kokoro
   uv run voiceover.py --check                            # environment status, last line STATUS ...
 
 Voices: M, F, piper:<voice>[#speaker], kokoro:<voice> or drama:<saved voice> (drama: alone = no
@@ -42,7 +43,9 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_DIR = SCRIPT_DIR.parent
 PLUGIN_DIR = SKILL_DIR.parent.parent
+sys.dont_write_bytecode = True  # nothing is written inside the plugin
 sys.path.insert(0, str(PLUGIN_DIR / "scripts" / "lib"))
+import cleanup  # noqa: E402
 import mediaconfig  # noqa: E402
 
 DEFAULT_VOICES = SCRIPT_DIR / "voices.default.json"      # read-only, ships with the plugin
@@ -524,12 +527,12 @@ def remember(group, voice):
     print("RESULT_OK " + json.dumps({"group": group, "favourites": lst, "file": str(USER_VOICES)}, ensure_ascii=False))
 
 
-def clean():
+def clean(voices=True):
     cfg = load_voices()
     keep = {v.split(":", 1)[1].split("#")[0] for v in cfg["default"].values() if v.startswith("piper:")}
     freed = 0
     for onnx in PIPER_DIR.glob("*.onnx"):
-        if onnx.stem not in keep:
+        if voices and onnx.stem not in keep:
             for f in (onnx, onnx.with_suffix(".onnx.json")):
                 if f.exists():
                     freed += f.stat().st_size
@@ -652,6 +655,7 @@ def main():
                     help="LANG WORD SPELLING [ENGINE]: respell WORD in the audio (user config)")
     ap.add_argument("--no-pronunciations", action="store_true", help="ignore pronunciations.json for this run")
     ap.add_argument("--clean", action="store_true", help="keep only the default Piper voices and remove Kokoro")
+    ap.add_argument("--clean-kokoro", action="store_true", help="remove Kokoro and keep every Piper voice")
     ap.add_argument("--check", action="store_true", help="environment status; last line STATUS ok|degraded|missing")
     a = ap.parse_args()
 
@@ -665,8 +669,8 @@ def main():
         return add_drama_voice(*a.add_drama_voice)
     if a.remember_pronunciation:
         return remember_pronunciation(a.remember_pronunciation)
-    if a.clean:
-        return clean()
+    if a.clean or a.clean_kokoro:
+        return clean(voices=a.clean)
     if not shutil.which("ffmpeg"):
         fail("ffmpeg not found; run --check", 5)
 
@@ -731,9 +735,11 @@ def main():
     dur = len(pcm) / sr
     timings_json.write_text(json.dumps({"voice": spec, "language": language, "duration": round(dur, 3),
                                         "pronunciations": used, "sentences": timings}, ensure_ascii=False, indent=1), encoding="utf-8")
+    ask = cleanup.offer("kokoro") if spec.startswith("kokoro:") else None
     print("RESULT_OK " + json.dumps({"output": str(output), "sentences_json": str(timings_json), "voice": spec,
                                      "language": language, "duration_s": round(dur, 1), "sentences": len(sentences),
-                                     "pronunciations": used, "seconds": round(time.time() - t0, 1)}, ensure_ascii=False))
+                                     "pronunciations": used, "seconds": round(time.time() - t0, 1),
+                                     **({"cleanup": ask} if ask else {})}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

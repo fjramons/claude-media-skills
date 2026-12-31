@@ -280,6 +280,7 @@ def model_cached(name):
 
 def setup_status():
     try:
+        sys.dont_write_bytecode = True  # nothing is written inside the plugin
         sys.path.insert(0, str(PLUGIN_DIR / "scripts" / "lib"))
         import mediaconfig as mc
 

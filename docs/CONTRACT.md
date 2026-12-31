@@ -9,10 +9,11 @@ ported, maintained and tested the same way. `inkscape` is the reference implemen
 plugins/media-skills/
 ├── .claude-plugin/plugin.json
 ├── hooks/hooks.json, hooks/permissions.py        # plugin-wide permission hook
-├── references/common.md                          # language, config, first-run, lessons (all skills)
+├── references/common.md                          # language, config, first-run, leaving nothing behind, lessons
 ├── scripts/env_detect                            # environment detection, JSON
 ├── scripts/media-config                          # config CLI (get/set/setup-status/setup-done/reset)
 ├── .mcp.json, scripts/mcp-launch                 # PhotoCraft MCP server, confined to folders
+├── scripts/media-cleanup, scripts/lib/cleanup.py  # what the skills leave on disk: list, remove, keep
 ├── scripts/lib/portable.sh                       # have, abspath, resolve, lower, detach, read_lines, os_name, file_mtime
 ├── scripts/lib/config.sh                         # cfg KEY [DEFAULT], cfg_list KEY, media_config_file
 ├── scripts/lib/mediaconfig.py                    # get/set_value/config_dir (Python)
@@ -43,6 +44,11 @@ plugins/media-skills/
   `mediaconfig.config_dir()` (`~/.config/claude-media-skills/`).
 - **Nothing writes inside the plugin folder** at run time (it may be read-only, and in git
   installs it is replaced on every update).
+- **Nothing is left behind:** working folders are removed also on failure (`TemporaryDirectory`,
+  `trap`). Every large on-demand download goes in its own folder, with its own `UV_CACHE_DIR` when it
+  brings packages (the shared uv cache is locked while an MCP server runs), is registered in
+  `DOWNLOADS` of `scripts/lib/cleanup.py`, and the script that uses it adds `cleanup.offer(id)` to its
+  `RESULT_OK` as `cleanup`, so that Claude asks the user whether to keep it.
 - **Applications:** find them through `"$PLUGIN_DIR/scripts/env_detect" <app>` (JSON with
   `found`, `kind` flatpak|native|snap|appimage|macapp, `path`, `version`, `run`), never by a
   hard-coded path. GPU: `env_detect` → `gpu.best` = nvidia | apple | vaapi | cpu.
@@ -63,7 +69,8 @@ plugins/media-skills/
   under `references/` read later: there, say once that the placeholder means the folder shown in
   SKILL.md (the shell does not define these variables).
 - Point to `${CLAUDE_PLUGIN_ROOT}/references/common.md` for language, config/folders, first-run
-  setup and lessons; keep only skill-specific details in the SKILL.md.
+  setup, cleaning up and lessons; say in one line that §4 is read before finishing;
+  keep only skill-specific details in the SKILL.md.
 - No personal paths or conventions (absolute personal folders, synced-drive names, user names). Use `MEDIA_SCRATCH_DIR`,
   `MEDIA_KEEP_DIR` and the project folder.
 - Platform notes as a short table (Linux / macOS) where behaviour differs.

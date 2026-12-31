@@ -43,6 +43,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parents[2]
 sys.path.insert(0, str(PLUGIN / "scripts" / "lib"))
+import cleanup  # noqa: E402
 import mediaconfig  # noqa: E402
 from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat  # noqa: E402
 
@@ -273,7 +274,7 @@ def cmd_check(_a):
             missing.append(app)
             print(f"{app}: not installed - {use}")
     model = model_dir() / "models" / "isnet-general-use"
-    print("rembg model isnet-general-use: " + ("downloaded" if model.is_dir() else "not downloaded (179 MB, on demand) - cutout"))
+    print("rembg model isnet-general-use: " + ("downloaded" if model.is_dir() and (model_dir() / "uv").is_dir() else "not downloaded (179 MB, plus about 500 MB of packages, on demand) - cutout"))
     print("setup: " + ("done" if mediaconfig.get("SETUP_DONE_IMAGE") else "pending"))
     print("STATUS " + ("missing" if "gimp" in missing else "degraded" if missing else "ok"))
     return 5 if "gimp" in missing else 1 if missing else 0
@@ -488,11 +489,16 @@ def rembg(st, files, model, home, tag):
     """Cut out the staged files with one rembg model; returns the staged results."""
     outs = [st / f"{tag}{i}.png" for i in range(len(files))]
     pairs = [x for f, o in zip(files, outs) for x in (f, str(o))]
-    env = os.environ | {"REMBG_HOME": str(home), "U2NET_HOME": str(home)}
+    env = os.environ | {"REMBG_HOME": str(home), "U2NET_HOME": str(home), "UV_CACHE_DIR": str(home / "uv")}  # its own cache, so it can be removed
     r = subprocess.run(["uv", "run", "-q", "--script", str(HERE / "cutout.py"), model, *pairs], env=env, capture_output=True, text=True)
     if r.returncode:
         die("rembg failed: " + r.stderr[-600:])
     return outs
+
+
+def offer_rembg():
+    ask = None if os.environ.get("REMBG_HOME") else cleanup.offer("rembg")  # a folder the user chose is theirs
+    return {"cleanup": ask} if ask else {}
 
 
 def subject(s, name):
@@ -514,8 +520,6 @@ def subject(s, name):
 def compare_cutouts(a, files, home):
     """Cut out with rembg and with PhotoCraft, side by side: neither is best on every photo."""
     folder = Path(os.path.abspath(Path(a.output).expanduser()))
-    if folder.suffix or (folder.exists() and not folder.is_dir()):
-        die("--compare writes several files: -o must be a folder", 2)
     names = ["rembg", "photocraft"]
     stems = [f.stem if [g.stem for g in files].count(f.stem) == 1 else f.name.replace(".", "_") for f in files]
     finals = {(i, n): folder / f"{stems[i]}_{n}.png" for i in range(len(files)) for n in names}
@@ -554,7 +558,7 @@ def compare_cutouts(a, files, home):
             report.append(row)
         draw_sheet(shown, 3, st / "compare.jpg")
         deliver(st / "compare.jpg", page)
-    return done(compare=str(page), columns=["original", *names], results=report)
+    return done(compare=str(page), columns=["original", *names], results=report, **offer_rembg())
 
 
 def cmd_cutout(a):
@@ -563,13 +567,20 @@ def cmd_cutout(a):
     other = a.model == "photocraft"  # no download: PhotoCraft's own subject detection
     if a.compare and other:
         die("--compare already includes PhotoCraft; --model chooses the rembg model", 2)
+    folder = Path(a.output).expanduser()
+    if a.compare and (folder.suffix or (folder.exists() and not folder.is_dir())):
+        die("--compare writes several files: -o must be a folder", 2)
     if not a.compare:
         outs = many_outputs(files, a.output, "_cutout.png", a.force)
         if any(o.suffix.lower() not in (".png", ".webp") for o in outs):
             die("a cut-out needs transparency: use .png or .webp", 2)
-    if not other and not (home / "models" / a.model).is_dir() and not a.install:
-        die(f"the model {a.model} is not downloaded (about {CUTOUT_MB[a.model]} MB, plus the rembg packages the first "
-            "time). Ask the user, then repeat with --install; --model photocraft needs no download", 3)
+    lacks = []
+    if not other and not (home / "models" / a.model).is_dir():
+        lacks.append(f"the model {a.model} (about {CUTOUT_MB[a.model]} MB)")
+    if not other and not (home / "uv").is_dir():
+        lacks.append("the rembg packages (about 500 MB on disk)")
+    if lacks and not a.install:
+        die(f"not downloaded: {' and '.join(lacks)}. Ask the user, then repeat with --install; --model photocraft needs no download", 3)
     if not other and not shutil.which("uv"):
         die("uv is not installed", 5)
     if a.compare:
@@ -594,7 +605,7 @@ def cmd_cutout(a):
             measure(s)
             deliver(s, o)
             report.append(measure(o) | {"subject_pct": found[0], "soft_pct": found[1]})
-    return done(model=a.model, outputs=report)
+    return done(model=a.model, outputs=report, **({} if other else offer_rembg()))
 
 
 def cmd_upscale(a):

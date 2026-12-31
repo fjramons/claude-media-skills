@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""What the media-skills left on disk, and its removal.
+
+  media-cleanup list                 # reads only: leftovers, downloads (with size) and shared items
+  media-cleanup remove ID [ID...]    # leftovers: safe; a download: only after the user says yes
+  media-cleanup keep ID              # the user wants to keep that download: do not offer it again
+  media-cleanup unkeep ID
+
+IDs: leftovers demucs rembg deepfilternet objects kokoro. Shared models and the user's own files are
+listed but never removed from here. Last line: RESULT_OK {json}.
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import cleanup  # noqa: E402
+
+
+def main(argv):
+    cmd, ids = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd in ("", "-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    known = list(cleanup.DOWNLOADS) + (["leftovers"] if cmd == "remove" else [])
+    if cmd == "list" and not ids:
+        items = cleanup.report()
+        for x in items:
+            print(f"{x.get('id', '-'):14} {x['kind']:9} {x['mb']:9.1f} MB  {x['what']}{' (the user keeps it)' if x.get('keep') else ''}")
+        print("RESULT_OK " + json.dumps({"items": items}, ensure_ascii=False))
+        return 0
+    if cmd not in ("remove", "keep", "unkeep") or not ids or any(i not in known for i in ids):
+        print(f"[media-cleanup] ERROR: usage: list | remove ID... | keep ID | unkeep ID (IDs: {' '.join(known)})", file=sys.stderr)
+        return 2
+    if cmd != "remove":
+        cleanup.set_kept(cleanup.kept() | set(ids) if cmd == "keep" else cleanup.kept() - set(ids))
+        print("RESULT_OK " + json.dumps({"kept": sorted(cleanup.kept())}))
+        return 0
+    freed = {}
+    for i in ids:
+        try:
+            freed[i] = round(cleanup.remove(i) / 1e6, 1)
+            if i in cleanup.kept():  # downloaded again some day, it is offered again
+                cleanup.set_kept(cleanup.kept() - {i})
+        except OSError as e:
+            print(f"[media-cleanup] ERROR: {i} was not completely removed: {e}", file=sys.stderr)
+            return 1
+    print("RESULT_OK " + json.dumps({"freed_mb": freed}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

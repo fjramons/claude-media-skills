@@ -8,6 +8,9 @@ description: Local text-to-speech for voice-over, narration and reading document
 Shared rules for all media skills (language, configuration and folders, first-run setup,
 improving the skills): `${CLAUDE_PLUGIN_ROOT}/references/common.md`. Read its section when it
 applies. In particular, the **voice language comes from the user's context** (the language they
+
+**Before finishing, leave nothing behind** (`common.md` §4): delete your own temporary files, ask
+about anything doubtful, and if a result has a `cleanup` field, offer to delete that download.
 write in, or the language of the document), not from these English files.
 
 ## Script
@@ -107,6 +110,7 @@ in `references/voices.md`.
 - **When a project that used non-default voices is finished**, offer to free the space:
   ```bash
   uv run "$V" --clean     # keeps only the default Piper voices and removes Kokoro entirely
+  uv run "$V" --clean-kokoro   # removes only Kokoro (what `media-cleanup remove kokoro` does)
   ```
   `--clean` finds the uv cache with `uv cache dir` and runs `uv cache clean --force` with a fixed
   list of Kokoro packages, because MCP servers run with `uvx` keep the cache locked. It does not

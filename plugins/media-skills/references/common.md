@@ -80,7 +80,33 @@ Downloads (models, voices, Python packages) can be large. Anything over about 50
 model, Kokoro with PyTorch): say roughly how much and ask first. Smaller ones (a single Piper voice,
 60-120 MB): just mention them in passing.
 
-## 4. Improving the skills as you use them
+## 4. Leave nothing behind
+
+The user should not find rubbish on their disk weeks later, nor lose anything they wanted. Before
+the final answer of a task:
+
+1. **Delete without asking** only what you created in this session and nobody needs: temporary
+   files, comparison folders, drafts replaced by the final version, samples already discarded. Use
+   the exact paths that you wrote, never a pattern in a folder that holds other things.
+2. **Ask about the doubtful**: intermediate files that could be reused (projects, layered versions,
+   clean audio, transcripts), samples not yet reviewed, and big downloads. One question for
+   everything, with sizes, at the end; if there is no answer, keep it and say where it is.
+3. **Never touch** originals, results, or anything you did not create.
+
+Large engines are downloaded on demand, so they can also go on demand. When the result of a script
+has a `cleanup` field, finish the task and ask once whether to keep that download for next time or
+delete it (say its size and that it would be downloaded again):
+
+- delete: `"${CLAUDE_PLUGIN_ROOT}/scripts/media-cleanup" remove <id>`
+- keep: `… media-cleanup keep <id>`, and it will not be offered again.
+
+Do not ask in the middle of a job, nor after each file of several. `media-cleanup list` shows
+everything the skills have on disk; use it when the user asks what takes up space or wants to clean.
+`remove leftovers` (working folders of runs that were cut short) is always safe. Items marked
+`shared` may be used by other programs or be the user's own files: show them, do not delete them on
+your own.
+
+## 5. Improving the skills as you use them
 
 These skills are meant to get better with use. A **lesson** is any of:
 
