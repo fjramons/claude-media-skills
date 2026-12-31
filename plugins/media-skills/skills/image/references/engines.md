@@ -18,8 +18,8 @@ From a comparison with the same photos, files and tasks:
 
 - **GIMP** is mature and completed everything, but writes PSD text as pixels.
 - **PhotoCraft** is faster and keeps PSD text, adjustment layers and styles editable, and has
-  content-aware fill; it is an early version, so nothing essential depends on it. Its
-  background removal was worse than rembg's in three photos of four, and better in the other.
+  content-aware fill; it is an early version, so nothing essential depends on it. For
+  background removal it tied with rembg, two photos each: see below.
 - **darktable** has the widest camera support and a stable release. The script uses its bundled MCP
   server only inside the sandbox, to set modules by name.
 - **Upscayl** recovers visibly more detail than plain resizing. It *invents* plausible texture: do
@@ -29,9 +29,26 @@ From a comparison with the same photos, files and tasks:
 
 `isnet-general-use` (179 MB) is the default. `birefnet-general-lite` (225 MB) may do better with
 hair and fine detail but is slower, `birefnet-portrait` (973 MB) is for people, `u2netp` (5 MB) for
-very modest computers. `photocraft` uses PhotoCraft instead of rembg, with no download: rougher
-edges, but it sometimes keeps a part of the subject that rembg loses. If the result warns about half-transparent areas, look at it with `sheet`
-and try another model before accepting it.
+very modest computers. `photocraft` uses PhotoCraft instead of rembg, with no download.
+
+The person who reviewed the comparison preferred each program in two photos of four, so
+`cutout --compare` runs both:
+
+| | Tends to do well | Tends to fail |
+|---|---|---|
+| rembg | people, hair, a detailed or natural background | loses what goes with the subject: collar, harness, stem, the branch it stands on |
+| PhotoCraft | the whole subject with its accessories, on a smooth or blurred background | leaves pieces of a detailed background; rougher edges |
+
+These are hints from few photos, not rules: look at `compare.jpg`. `agreement_pct` near 100 means
+that both kept the same, so either will do (rembg has the smoother edges); below about 90 they
+disagree on something visible. If both fail, try another rembg model with `--compare --model`.
+
+## Limits of `erase`
+
+It stops and asks when the box covers more than 25 % of the picture, or more than 5 % with a lot of
+detail around it. In the comparison, a box of 3 % beside a branch on a blurred background came out
+well, and a parked bicycle covering 14 % in front of a shop window with graffiti became a collage of
+windows and paint.
 
 ## `upscale` models
 

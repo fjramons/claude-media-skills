@@ -31,8 +31,8 @@ are listed at the end and the exit code is 1.
 
 ## Thumbnail with a cut-out person
 
-1. `IMG cutout person.jpg -o person.png`, then `IMG sheet person.jpg person.png -o TEMP.jpg` to see
-   it next to the original.
+1. `IMG cutout person.jpg --compare -o TEMPDIR`, look at `TEMPDIR/compare.jpg` and use the better
+   of `person_rembg.png` and `person_photocraft.png`.
 2. Write the spec (below), leaving the subject on one side and the text on the other.
 3. `IMG compose thumb.json -o thumb.jpg -o thumb.xcf`, look at it also at about 300 px wide, which
    is how a thumbnail is seen, and adjust.
@@ -72,8 +72,9 @@ nothing important in the bottom right corner: YouTube puts the duration there.
 
 `IMG erase photo.jpg -o "photo clean.jpg" --box 900,300,120,80` (repeat `--box` for more). It works
 well for small things on an even background: sky, wall, grass, blur. On a complex background
-(railings, bricks, faces) it repeats visible patches; look at the result, and if it is poor say so
-instead of delivering it. A tight box, a little larger than the object and its shadow, works best.
+(railings, bricks, faces) it repeats visible patches: if the area is also large the script stops
+first (exit 3) so that the user can decide. Look at the result, and if it is poor say so instead of
+delivering it. A tight box, a little larger than the object and its shadow, works best.
 
 ## Change a PSD
 

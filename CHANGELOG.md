@@ -2,6 +2,18 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.8.1] - unreleased
+
+### image
+- `cutout --compare` removes the background with rembg and with PhotoCraft and puts both next to the
+  original: in the user's review each won in two photos of four. The skill now compares before
+  choosing, and asks when they differ in what counts as the subject.
+- `erase` stops and asks (exit 3) when the area is large, or sizeable with a lot of detail around it;
+  `--try-anyway` goes on.
+- `engines.md` no longer says that rembg is better in general.
+- Tests: `cutout-compare`, `cutout-compare-one-program`, `cutout-compare-needs-a-folder`,
+  `erase-asks-when-risky` and `erase-small-is-not-stopped`.
+
 ## [0.8.0] - unreleased
 
 ### audio (new skill)

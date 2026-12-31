@@ -38,6 +38,13 @@ rc "refuse-missing-file" 2 I edit "$W/nada.jpg" -o "$W/x.jpg"
 rc "refuse-raw-in-edit" 2 I edit "$W/a.nef" -o "$W/x.jpg"
 rc "refuse-box-outside" 2 I erase "$A" -o "$W/x.jpg" --box 590,0,50,50
 rc "cutout-asks-before-download" 3 env REMBG_HOME="$T/nomodel" "$D/image_ops.py" cutout "$A" -o "$W/x.png"
+pil "$W/liosa.png" <<'P'
+import random, sys
+from PIL import Image
+random.seed(1); im = Image.new("L", (60, 40)); im.putdata([random.randrange(256) for _ in range(2400)]); im.resize((600, 400), 0).convert("RGB").save(sys.argv[1])
+P
+out=$(I erase "$W/liosa.png" -o "$W/x.png" --box 200,100,200,200 2>&1); c=$?
+[[ $c -eq 3 && $out == *"17 % of the image and has a lot of detail"* && ! -e $W/x.png ]] && ok "erase-asks-when-risky" || ko "erase-asks-when-risky" "$c $out"
 echo '[["file.save", {"path": "/x"}]]' > "$T/bad.json"; cp "$A" "$T/fake.psd"
 rc "psd-refuses-file-commands" 2 I psd "$T/fake.psd" -o "$T/x.psd" --ops "$T/bad.json"
 
@@ -60,6 +67,24 @@ if [[ -e $FB/bwrap ]]; then
   rm "$FB/bwrap"
   rc "no-sandbox-needs-consent" 4 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
 else echo "SKIP image.sandbox: bwrap not installed"; fi
+# a stand-in for rembg (nothing is downloaded): keeps an ellipse; the rest of uv is the real one
+mkdir -p "$T/rembg/models/isnet-general-use" "$T/fakeuv"; UV=$(command -v uv)
+cat > "$T/fakeuv/uv" <<F
+#!/bin/bash
+[[ "\$*" == *cutout.py* ]] || exec "$UV" "\$@"
+shift 5
+exec "$UV" run -q --no-project --with 'pillow>=11,<13' python -I "$T/fake_rembg.py" "\$@"
+F
+cat > "$T/fake_rembg.py" <<'P'
+import sys
+from PIL import Image, ImageDraw
+for a, b in zip(sys.argv[1::2], sys.argv[2::2]):
+    im = Image.open(a).convert("RGB"); m = Image.new("L", im.size); ImageDraw.Draw(m).ellipse((350, 100, 500, 250), fill=255); im.putalpha(m); im.save(b)
+P
+chmod +x "$T/fakeuv/uv"; rm -f "$FB/uv"; ln -s "$T/fakeuv/uv" "$FB/uv"
+out=$(env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" REMBG_HOME="$T/rembg" "$D/image_ops.py" cutout "$A" --compare -o "$W/una" 2>&1); c=$?
+[[ $c -eq 0 && -s "$W/una/compare.jpg" && -s "$W/una/foto uno_rembg.png" && $out == *"nothing to compare with"* && $out != *agreement* ]] && ok "cutout-compare-one-program" || ko "cutout-compare-one-program" "$c $out"
+rc "cutout-compare-needs-a-folder" 2 I cutout "$A" --compare -o "$W/x.png"
 [[ ! -e $W/x.jpg && ! -e $W/x.png ]] && ok "no-output-after-failure" || ko "no-output-after-failure" "a file was left behind"
 
 # --- real programs
@@ -82,6 +107,11 @@ else echo "SKIP image.edit: GIMP not installed"; fi
 if found photocraft; then
   out=$(I erase "$A" -o "$W/b.png" --box 340,90,170,170 2>&1)
   out2=$(I cutout "$A" -o "$W/pc.png" --model photocraft 2>&1); [[ $? -le 1 && ( $out2 == *'"transparent": true'* || $out2 == *"no subject"* ) ]] && ok "cutout-photocraft" || ko "cutout-photocraft" "$out2"
+  cp "$A" "$W/otra.jpg"
+  out2=$(PATH="$T/fakeuv:$PATH" REMBG_HOME="$T/rembg" I cutout "$A" "$W/otra.jpg" --compare -o "$W/dos" 2>&1); c=$?
+  [[ $c -eq 0 && -s "$W/dos/compare.jpg" && -s "$W/dos/otra_rembg.png" && $out2 == *'"columns": ["original", "rembg", "photocraft"]'* && ( $out2 == *agreement_pct* || $out2 != *_photocraft.png* ) ]] && ok "cutout-compare" || ko "cutout-compare" "$c $out2"
+  out2=$(I erase "$W/liosa.png" -o "$W/l1.png" --box 200,100,60,60 2>&1 && I erase "$W/liosa.png" -o "$W/l2.png" --box 200,100,200,200 --try-anyway 2>&1)
+  [[ $(grep -c RESULT_OK <<< "$out2") -eq 2 ]] && ok "erase-small-is-not-stopped" || ko "erase-small-is-not-stopped" "$out2"
   px=$(pil "$W/b.png" <<'P'
 import sys
 from PIL import Image

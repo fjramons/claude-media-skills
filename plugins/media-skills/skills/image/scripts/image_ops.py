@@ -10,9 +10,10 @@
   image_ops.py edit FILE -o OUT [-o OUT2] [tone and size options]       (GIMP)
   image_ops.py batch FILE|DIR... -o OUTDIR [--ext jpg] [same options]   (GIMP)
   image_ops.py compose SPEC.json -o OUT [-o OUT2]   thumbnail, collage, text on photo (GIMP)
-  image_ops.py cutout FILE... -o OUT|DIR [--model M] [--install]        (rembg)
+  image_ops.py cutout FILE... -o OUT|DIR [--model M] [--install]        (rembg, PhotoCraft)
+  image_ops.py cutout FILE... --compare -o DIR   both programs side by side in DIR/compare.jpg
   image_ops.py upscale FILE -o OUT [--scale 2|3|4] [--model M]          (Upscayl)
-  image_ops.py erase FILE -o OUT --box X,Y,W,H [--box ...]              (PhotoCraft)
+  image_ops.py erase FILE -o OUT --box X,Y,W,H [--box ...] [--try-anyway]   (PhotoCraft)
   image_ops.py psd FILE.psd -o OUT --ops OPS.json   change a PSD keeping it editable (PhotoCraft)
   image_ops.py develop RAW... -o OUT|DIR [--exposure EV] [--match-camera] ...  (darktable)
   image_ops.py sheet FILE... -o OUT.jpg      all of them small in one picture, to review them
@@ -43,7 +44,7 @@ HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parents[2]
 sys.path.insert(0, str(PLUGIN / "scripts" / "lib"))
 import mediaconfig  # noqa: E402
-from PIL import ExifTags, Image, ImageDraw, ImageFont, ImageOps  # noqa: E402
+from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat  # noqa: E402
 
 try:
     import pillow_heif
@@ -483,45 +484,116 @@ def many_outputs(files, output, ext, force):
     return outs
 
 
+def rembg(st, files, model, home, tag):
+    """Cut out the staged files with one rembg model; returns the staged results."""
+    outs = [st / f"{tag}{i}.png" for i in range(len(files))]
+    pairs = [x for f, o in zip(files, outs) for x in (f, str(o))]
+    env = os.environ | {"REMBG_HOME": str(home), "U2NET_HOME": str(home)}
+    r = subprocess.run(["uv", "run", "-q", "--script", str(HERE / "cutout.py"), model, *pairs], env=env, capture_output=True, text=True)
+    if r.returncode:
+        die("rembg failed: " + r.stderr[-600:])
+    return outs
+
+
+def subject(s, name):
+    """(kept %, half-transparent %, mask) of a cut-out, or None when nothing was recognised."""
+    with Image.open(s) as im:
+        if "A" not in im.getbands():
+            return None
+        alpha = im.getchannel("A")
+    hist = alpha.histogram()
+    kept = round(100 * sum(hist[128:]) / sum(hist), 1)
+    soft = round(100 * sum(hist[25:230]) / max(1, sum(hist[25:])), 1)
+    if kept < 1 or kept > 98:
+        warn(f"{name}: the subject covers {kept} % of the image; it was probably not recognised; try another --model")
+    elif soft > 15:
+        warn(f"{name}: {soft} % of the subject is half transparent; look at it over a solid colour")
+    return kept, soft, alpha.point(lambda v: 255 if v > 127 else 0)
+
+
+def compare_cutouts(a, files, home):
+    """Cut out with rembg and with PhotoCraft, side by side: neither is best on every photo."""
+    folder = Path(os.path.abspath(Path(a.output).expanduser()))
+    if folder.suffix or (folder.exists() and not folder.is_dir()):
+        die("--compare writes several files: -o must be a folder", 2)
+    names = ["rembg", "photocraft"]
+    stems = [f.stem if [g.stem for g in files].count(f.stem) == 1 else f.name.replace(".", "_") for f in files]
+    finals = {(i, n): folder / f"{stems[i]}_{n}.png" for i in range(len(files)) for n in names}
+    page = folder / "compare.jpg"
+    old = [str(p) for p in [*finals.values(), page] if p.exists()]
+    if old and not a.force:
+        die(f"already exists: {', '.join(old[:3])}. Use an empty folder or --force", 3)
+    with Stage() as st:
+        ins = [staged_input(f, st, f"in{i}") for i, f in enumerate(files)]
+        got = {(i, "rembg"): p for i, p in enumerate(rembg(st, ins, a.model, home, "r"))}
+        for i, src in enumerate(ins):
+            try:
+                photocraft(st, src, [("layer.removeBackground", {})], st / f"p{i}.png")
+                got[i, "photocraft"] = st / f"p{i}.png"
+            except SystemExit:
+                warn(f"{files[i].name}: no result from PhotoCraft, so there is nothing to compare with")
+        report, shown = [], []
+        for i, f in enumerate(files):
+            found = {n: subject(got[i, n], f"{stems[i]}_{n}.png") for n in names if (i, n) in got}
+            row = {"file": f.name, "candidates": []}
+            shown.append(f)
+            for n in names:
+                if not found.get(n):
+                    shown.append(None)
+                    continue
+                measure(got[i, n])
+                deliver(got[i, n], finals[i, n])
+                shown.append(finals[i, n])
+                row["candidates"].append({"model": n, "path": str(finals[i, n]), "subject_pct": found[n][0], "soft_pct": found[n][1]})
+            if not row["candidates"]:
+                die(f"no subject was recognised in {f.name}")
+            if len(row["candidates"]) == 2:
+                m = [found[n][2] for n in names]
+                both, either = (ImageStat.Stat(op(*m)).sum[0] for op in (ImageChops.darker, ImageChops.lighter))
+                row["agreement_pct"] = round(100 * both / max(1, either), 1)
+            report.append(row)
+        draw_sheet(shown, 3, st / "compare.jpg")
+        deliver(st / "compare.jpg", page)
+    return done(compare=str(page), columns=["original", *names], results=report)
+
+
 def cmd_cutout(a):
     files = [source(f) for f in a.files]
-    outs = many_outputs(files, a.output, "_cutout.png", a.force)
-    if any(o.suffix.lower() not in (".png", ".webp") for o in outs):
-        die("a cut-out needs transparency: use .png or .webp", 2)
     home = model_dir()
     other = a.model == "photocraft"  # no download: PhotoCraft's own subject detection
+    if a.compare and other:
+        die("--compare already includes PhotoCraft; --model chooses the rembg model", 2)
+    if not a.compare:
+        outs = many_outputs(files, a.output, "_cutout.png", a.force)
+        if any(o.suffix.lower() not in (".png", ".webp") for o in outs):
+            die("a cut-out needs transparency: use .png or .webp", 2)
     if not other and not (home / "models" / a.model).is_dir() and not a.install:
         die(f"the model {a.model} is not downloaded (about {CUTOUT_MB[a.model]} MB, plus the rembg packages the first "
-            "time). Ask the user, then repeat with --install", 3)
+            "time). Ask the user, then repeat with --install; --model photocraft needs no download", 3)
     if not other and not shutil.which("uv"):
         die("uv is not installed", 5)
+    if a.compare:
+        return compare_cutouts(a, files, home)
     with Stage() as st:
-        pairs, staged = [], []
-        for i, f in enumerate(files):
-            staged.append(st / f"out{i}{outs[i].suffix.lower()}")
-            if other:
-                photocraft(st, staged_input(f, st, f"in{i}"), [("layer.removeBackground", {})], staged[-1])
-                continue
-            pairs += [staged_input(f, st, f"in{i}"), str(staged[-1])]
-        env = os.environ | {"REMBG_HOME": str(home), "U2NET_HOME": str(home)}
-        r = None if other else subprocess.run(["uv", "run", "-q", "--script", str(HERE / "cutout.py"), a.model, *pairs], env=env, capture_output=True, text=True)
-        if r and r.returncode:
-            die("rembg failed: " + r.stderr[-600:])
+        ins = [staged_input(f, st, f"in{i}") for i, f in enumerate(files)]
+        if other:
+            staged = [st / f"out{i}.png" for i in range(len(files))]
+            for src, s in zip(ins, staged):
+                photocraft(st, src, [("layer.removeBackground", {})], s)
+        else:
+            staged = rembg(st, ins, a.model, home, "out")
         report = []
         for s, o in zip(staged, outs):
-            with Image.open(s) as im:
-                if "A" not in im.getbands():
-                    die(f"no subject was recognised in {o.name}")
-                hist = im.getchannel("A").histogram()
-            kept = round(100 * sum(hist[128:]) / sum(hist), 1)
-            soft = round(100 * sum(hist[25:230]) / max(1, sum(hist[25:])), 1)
-            if kept < 1 or kept > 98:
-                warn(f"{o.name}: the subject covers {kept} % of the image; it was probably not recognised; try another --model")
-            elif soft > 15:
-                warn(f"{o.name}: {soft} % of the subject is half transparent; look at it over a solid colour")
+            found = subject(s, o.name)
+            if not found:
+                die(f"no subject was recognised in {o.name}")
+            if o.suffix.lower() == ".webp":
+                with Image.open(s) as im:
+                    im.save(s.with_suffix(".webp"), lossless=True)
+                s = s.with_suffix(".webp")
             measure(s)
             deliver(s, o)
-            report.append(measure(o) | {"subject_pct": kept, "soft_pct": soft})
+            report.append(measure(o) | {"subject_pct": found[0], "soft_pct": found[1]})
     return done(model=a.model, outputs=report)
 
 
@@ -563,6 +635,20 @@ def photocraft(st, src, cmds, out):
         die("PhotoCraft failed: " + (r.stderr or r.stdout)[-600:])
 
 
+def surroundings(grey, x, y, w, h):
+    """How much detail there is around a box: about 2-20 for sky, wall or blur; 35-60 for shop fronts or writing."""
+    m = max(8, round(0.25 * max(w, h)))
+    left, top = max(0, x - m), max(0, y - m)
+    c = grey.crop((left, top, min(grey.width, x + w + m), min(grey.height, y + h + m)))
+    k = min(1, 256 / max(c.size))
+    c = c.resize((max(8, round(c.width * k)), max(8, round(c.height * k))), Image.LANCZOS)
+    ring = Image.new("L", c.size, 255)
+    draw = ImageDraw.Draw(ring)
+    draw.rectangle(((x - left) * k - 3, (y - top) * k - 3, (x + w - left) * k + 3, (y + h - top) * k + 3), fill=0)
+    draw.rectangle((0, 0, c.width - 1, c.height - 1), outline=0)
+    return ImageStat.Stat(c.filter(ImageFilter.FIND_EDGES), ring).mean[0] if ring.getbbox() else 0.0
+
+
 def cmd_erase(a):
     p = source(a.file)
     out = target(a.output, [p], a.force)
@@ -573,14 +659,19 @@ def cmd_erase(a):
             baked.load()
         else:
             baked = None
-    cmds = []
+        grey = ImageOps.exif_transpose(im).convert("L")
+    cmds, risky = [], []
     for b in a.box:
         x, y, bw, bh = numbers(b, 4, "--box")
         if x < 0 or y < 0 or bw < 1 or bh < 1 or x + bw > w or y + bh > h:
             die(f"--box {b} is outside the {w}x{h} image", 2)
-        if bw * bh > 0.25 * w * h:
-            warn(f"--box {b} covers more than a quarter of the image; the fill will hardly look real")
+        share, detail = 100 * bw * bh / (w * h), surroundings(grey, x, y, bw, bh)
+        if share > 25 or (share > 5 and detail > 25):
+            risky.append(f"--box {b} covers {share:.0f} % of the image" + (" and has a lot of detail around it" if detail > 25 else ""))
         cmds += [("select.rect", {"x": x, "y": y, "width": bw, "height": bh}), ("edit.fill", {"contents": "contentAware"}), ("select.deselect", {})]
+    if risky and not a.try_anyway:
+        die("; ".join(risky) + ": the fill copies nearby pieces and will probably look wrong. Tell the user, and offer to crop "
+            "it out or to try; repeat with --try-anyway if they want to see it", 3)
     with Stage() as st:
         if baked:
             baked.save(st / "in.png")
@@ -728,18 +819,15 @@ def cmd_develop(a):
     return done(outputs=report)
 
 
-def cmd_sheet(a):
-    """Contact sheet. Transparent areas are shown in magenta, where halos and holes are visible."""
-    files = [source(f) for f in a.files]
-    if len(files) > 60:
-        die("60 pictures at most per sheet", 2)
-    out = target(a.output, files, a.force, {".jpg", ".jpeg", ".png"})
-    cols = min(len(files), 1 if len(files) == 1 else 2 if len(files) < 5 else 3 if len(files) < 10 else 5)
+def draw_sheet(files, cols, out):
+    """Pictures in columns; None leaves an empty place."""
     cell = 1500 // cols
     rows = -(-len(files) // cols)
     sheet = Image.new("RGB", (cell * cols, (cell + 24) * rows), "white")
     draw = ImageDraw.Draw(sheet)
     for n, f in enumerate(files):
+        if f is None:
+            continue
         try:
             with Image.open(f) as im:
                 small = ImageOps.exif_transpose(im)
@@ -753,8 +841,17 @@ def cmd_sheet(a):
         x, y = n % cols * cell, n // cols * (cell + 24)
         draw.text((x + 4, y + 3), text, fill="black", font=ImageFont.load_default(15))
         sheet.paste(back.convert("RGB"), (x + 4, y + 24))
-    out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out, quality=88)
+
+
+def cmd_sheet(a):
+    """Contact sheet. Transparent areas are shown in magenta, where halos and holes are visible."""
+    files = [source(f) for f in a.files]
+    if len(files) > 60:
+        die("60 pictures at most per sheet", 2)
+    out = target(a.output, files, a.force, {".jpg", ".jpeg", ".png"})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    draw_sheet(files, min(len(files), 1 if len(files) == 1 else 2 if len(files) < 5 else 3 if len(files) < 10 else 5), out)
     return done(output=str(out), count=len(files))
 
 
@@ -805,10 +902,12 @@ def main():
     c.add_argument("--ext", choices=("jpg", "png", "webp", "tif")); c.add_argument("--suffix", default="", help="added to each name"); c.set_defaults(f=cmd_batch)
     c = s.add_parser("compose"); c.add_argument("spec"); common(c, True); c.set_defaults(f=cmd_compose)
     c = s.add_parser("cutout"); c.add_argument("files", nargs="+"); common(c)
-    c.add_argument("--model", choices=[*sorted(CUTOUT_MB), "photocraft"], default="isnet-general-use"); c.add_argument("--install", action="store_true"); c.set_defaults(f=cmd_cutout)
+    c.add_argument("--model", choices=[*sorted(CUTOUT_MB), "photocraft"], default="isnet-general-use"); c.add_argument("--install", action="store_true")
+    c.add_argument("--compare", action="store_true", help="rembg and PhotoCraft side by side; -o is a folder"); c.set_defaults(f=cmd_cutout)
     c = s.add_parser("upscale"); c.add_argument("file"); common(c); c.add_argument("--scale", type=int, choices=(2, 3, 4), default=2)
     c.add_argument("--model", default="upscayl-standard-4x", choices=("upscayl-standard-4x", "upscayl-lite-4x", "high-fidelity-4x", "digital-art-4x", "remacri-4x", "ultramix-balanced-4x", "ultrasharp-4x")); c.set_defaults(f=cmd_upscale)
-    c = s.add_parser("erase"); c.add_argument("file"); common(c); c.add_argument("--box", required=True, action="append", metavar="X,Y,W,H"); c.set_defaults(f=cmd_erase)
+    c = s.add_parser("erase"); c.add_argument("file"); common(c); c.add_argument("--box", required=True, action="append", metavar="X,Y,W,H")
+    c.add_argument("--try-anyway", action="store_true", help="also when the area is large or complicated"); c.set_defaults(f=cmd_erase)
     c = s.add_parser("psd"); c.add_argument("file"); common(c); c.add_argument("--ops", required=True, help="JSON file or - ; [] only lists the layers"); c.set_defaults(f=cmd_psd)
     c = s.add_parser("develop"); c.add_argument("files", nargs="+"); common(c)
     c.add_argument("--exposure", type=float, default=0.0, metavar="EV"); c.add_argument("--match-camera", action="store_true", help="match the brightness of the camera's own JPEG")

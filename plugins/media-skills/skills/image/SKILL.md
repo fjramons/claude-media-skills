@@ -24,7 +24,7 @@ applies.
 | Crop, resize, light, colour, sharpness, another format | `edit FILE -o OUT` | GIMP |
 | The same on many photos or a folder | `batch DIR -o OUTDIR --ext jpg` | GIMP |
 | Thumbnail, banner, collage, text on a photo | `compose SPEC.json -o OUT` | GIMP |
-| Remove the background | `cutout FILE... -o OUT.png` | rembg |
+| Remove the background | `cutout FILE... --compare -o TEMPDIR`, then keep the better one | rembg, PhotoCraft |
 | Enlarge with real detail | `upscale FILE -o OUT --scale 2` | Upscayl |
 | Erase something small | `erase FILE -o OUT --box X,Y,W,H` | PhotoCraft |
 | Change a PSD and keep it editable | `psd FILE.psd -o OUT.psd --ops OPS.json` | PhotoCraft |
@@ -49,10 +49,21 @@ or for a step-by-step retouch through the PhotoCraft MCP tools.
 4. **Look at the result** next to the original, and correct it if it is not good. An exit code 0
    says that the file is valid, not that the photo looks right. `sheet FILE... -o TEMP.jpg` puts
    many results in one picture, with their sizes, so review **every** photo of a batch, not only
-   the first. It shows transparency in magenta: look at a cut-out there, because halos do not show
-   on white, and check that no part of the subject is missing. If it is, try another `--model`
-   (`photocraft` needs no download).
+   the first. It shows transparency in magenta, because halos do not show on white.
 5. Tell the user where the file is, what was done, and anything visible that is not perfect.
+
+**Cut-outs: compare before choosing.** Neither program is best on every photo: one may lose a collar
+or a harness, the other may leave a piece of landscape. `--compare` writes both results and
+`compare.jpg` (original, rembg, PhotoCraft). Look at it, choose for each photo the one that keeps
+the whole subject and nothing else, and copy it next to the original with a clear name. When they
+differ in what counts as the subject (a bird with or without its branch, a person with or without
+the chair) and the request does not say, show both to the user and ask. If neither is
+good, say so. For a large folder, compare two or three photos and run the rest with that `--model`.
+
+**Erasing: warn before trying.** The fill copies nearby pieces, so it suits small things on an even
+background. When the area is large, or sizeable with a lot of detail around it, `erase` stops
+(exit 3): tell the user that it will probably look wrong and offer a crop that leaves the object
+out, or trying it anyway (`--try-anyway`).
 
 Moderate adjustments look better: exposure ±0.7, saturation 0.9–1.2, sharpen 0.3–0.6. `--auto`
 stretches each channel, which fixes dull scans but shifts the colour of sunsets and night scenes;
