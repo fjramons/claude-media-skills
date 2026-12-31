@@ -31,6 +31,11 @@ and then propose the improvement (`plugins/media-skills/references/common.md` §
      (Δ 0), read the trace (`--keep-temp`) before blaming the skill. The sandbox has no network,
      so cases that need a first download (voiceover's Piper packages, for example) cannot pass
      there; for those, `selftest` is the check that counts.
+   - in a manual test with `claude -p` that redirects `XDG_DATA_HOME`, also set
+     `FLATPAK_USER_DIR="$HOME/.local/share/flatpak"`. Without it `mcp-launch` cannot find apps
+     installed as user Flatpaks (PhotoCraft) and their MCP servers fail to connect. Claude Code
+     remembers a failed connection for 15 minutes, so your normal sessions can then start
+     without those servers too
 7. Reload: `/reload-plugins` for a local marketplace or `--plugin-dir`; for a git marketplace,
    `/plugin marketplace update` and `/plugin update media-skills@claude-media-skills`.
 8. Open a pull request.
