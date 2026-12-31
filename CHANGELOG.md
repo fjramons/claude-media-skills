@@ -2,6 +2,26 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.8.0] - unreleased
+
+### audio (new skill)
+- `scripts/audio_ops.py`: measures a recording and says what it needs (`analyze`), removes noise from
+  a voice (`clean`), splits voice and music (`separate`), sets the loudness for podcast, streaming or
+  broadcast (`master`) and puts music under a voice (`mix`). It also works on the sound of a video,
+  copying the picture untouched and keeping the timing.
+- DeepFilterNet 0.5.6 is pinned with checksums and downloaded only after a yes; ffmpeg is the
+  fallback and the script says when it achieved little. Demucs is offered with its size first.
+- Tests: `selftest` section `audio`, three eval cases and an activation set.
+
+### voiceover
+- With a document, the format now comes from the extension of `--output` (it was always MP3);
+  `--format` still wins.
+
+### Shared
+- `kdenlive` offers to clean or raise a bad recording before assembling; `transcribe` explains why
+  cleaning first is not the default.
+- Configuration keys that start with `IMAGE_` and `AUDIO_` are now read.
+
 ## [0.7.0] - unreleased
 
 ### image (new skill)

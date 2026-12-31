@@ -45,7 +45,9 @@ licence before commercial use.
 | Upscayl and its bundled models | AGPL-3.0; each model has its own licence | image |
 | rembg / IS-Net model | MIT / Apache-2.0 | image |
 | blender-mcp add-on | see its repository | blender (live mode) |
-| FFmpeg | LGPL/GPL depending on the build | kdenlive, voiceover, transcribe |
+| DeepFilterNet | MIT or Apache-2.0 | audio |
+| Demucs / HTDemucs model | MIT | audio |
+| FFmpeg | LGPL/GPL depending on the build | kdenlive, audio, voiceover, transcribe |
 | faster-whisper / Whisper models | MIT | transcribe |
 | Piper (piper-tts) and voices | engine GPL-3.0; each voice has its own licence (see `skills/voiceover/references/voices.md`) | voiceover |
 | Kokoro-82M | Apache-2.0 | voiceover |

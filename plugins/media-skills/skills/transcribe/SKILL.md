@@ -142,5 +142,7 @@ names Whisper does not know ("Velero" transcribed as "Valero").
 
 - **It does not tell speakers apart** (no diarization). If the user needs it, explain that it
   could be added with pyannote, which requires a Hugging Face token.
-- **Loud music or heavy noise lowers accuracy.** The silence filter (VAD) is on by default. If
+- **Loud music or heavy noise lowers accuracy**, but do not clean the audio first by default: in our
+  tests it did not reduce the errors. If the transcript comes out bad, try the `audio` skill (`clean`,
+  or `separate` when there is music). The silence filter (VAD) is on by default. If
   whispered or very short phrases get lost, try `--no-vad`.

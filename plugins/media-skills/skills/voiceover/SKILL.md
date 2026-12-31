@@ -30,7 +30,7 @@ uv run "$V" --list                                           # default, favourit
 | `--voice piper:en_US-joe-medium` / `--voice kokoro:af_heart` / `--voice drama:<saved voice>` | A specific voice (see "Choosing a voice" and "Drama 3"). |
 | `--language es\|en\|…` | Auto-detection only tells Spanish from English. Pass it for short or mixed texts, and for any other language (which then needs an explicit `--voice`). |
 | `--speed 0.9` | Slower (calm narration) or faster (`1.1`). |
-| `--format wav\|mp3\|opus` | Default: MP3 for documents; with `--text`, whatever the `--output` extension says. |
+| `--format wav\|mp3\|opus` | Default: whatever the `--output` extension says; without one, MP3 for documents and WAV with `--text`. |
 | `--project DIR` | Folder with its own `voices.json` that changes the default voices for that project only. If omitted, the output folder is searched. |
 | `--sentence-pause S` / `--paragraph-pause S` | Pauses, 0.3 s and 0.7 s by default. |
 | `--seed N` | Drama 3 only: same seed + same voice = the same take; change it to get another take of a line. |

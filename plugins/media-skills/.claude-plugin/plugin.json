@@ -1,7 +1,7 @@
 {
   "name": "media-skills",
-  "version": "0.7.0",
-  "description": "Work with local media tools from Claude Code: Inkscape (sandboxed SVG), Blender (live and headless renders), Kdenlive (montage and export), photos (GIMP, darktable, PhotoCraft, Upscayl, rembg), voice-over (Piper/Kokoro/Drama 3 TTS) and transcription (faster-whisper). Linux; macOS experimental.",
+  "version": "0.8.0",
+  "description": "Work with local media tools from Claude Code: Inkscape (sandboxed SVG), Blender (live and headless renders), Kdenlive (montage and export), photos (GIMP, darktable, PhotoCraft, Upscayl, rembg), sound (DeepFilterNet, Demucs, ffmpeg), voice-over (Piper/Kokoro/Drama 3 TTS) and transcription (faster-whisper). Linux; macOS experimental.",
   "author": {
     "name": "claude-media-skills contributors"
   },
@@ -14,6 +14,8 @@
     "darktable",
     "photo-editing",
     "background-removal",
+    "audio",
+    "noise-reduction",
     "svg",
     "video-editing",
     "tts",
@@ -34,7 +36,8 @@
       "pypi.org",
       "files.pythonhosted.org",
       "github.com",
-      "objects.githubusercontent.com"
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com"
     ]
   }
 }

@@ -6,6 +6,7 @@ Allowed without a prompt (exact shape, single command, no shell operators):
   python3 -I <plugin>/skills/inkscape/scripts/inklive.py inspect <category> [--id X]
   <plugin>/skills/inkscape/scripts/ink.sh check
   <plugin>/skills/image/scripts/image_ops.py check | info FILE...
+  python3 <plugin>/skills/audio/scripts/audio_ops.py check | analyze FILE...
   <plugin>/scripts/env_detect [app]
   <plugin>/scripts/media-config path|show|get KEY [DEFAULT]|setup-status SKILL|learnings-path
 
@@ -48,6 +49,11 @@ def decide(cmd: str, root: str) -> str | None:
                 "selection", "layers", "defs", "view", "pages", "element"):
             if len(sub) == 2 or sub[2] == "--id":
                 return "inklive inspect is read-only"
+        return None
+    audio_ops = real(os.path.join(root, "skills/audio/scripts/audio_ops.py"))
+    if argv[0] == "python3" and len(argv) > 2 and real(argv[1]) == audio_ops:
+        if argv[2:] == ["check"] or (argv[2] == "analyze" and len(argv) > 3 and not any(x.startswith("-") for x in argv[3:])):
+            return "audio_ops check and analyze are read-only"
         return None
     first = real(argv[0])
     if first == ink and argv[1:] == ["check"]:

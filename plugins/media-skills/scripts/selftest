@@ -3,7 +3,7 @@
 # never installs anything, never touches the user's config (XDG_CONFIG_HOME is redirected).
 #
 #   selftest            # all sections
-#   selftest SECTION…   # core config hook envdetect inkscape kdenlive voiceover transcribe blender image mcp
+#   selftest SECTION…   # core config hook envdetect inkscape kdenlive voiceover transcribe blender image audio mcp
 #
 # Prints "PASS name" / "FAIL name: detail" / "SKIP name: reason" and a summary; exit 1 on any FAIL.
 set -uo pipefail
@@ -65,6 +65,12 @@ if sec config; then
   "$MC" reset inkscape >/dev/null; [[ $("$MC" setup-status inkscape) == pending ]] && ok "config.reset" || ko "config.reset" ""
 fi
 
+if sec config; then  # every skill's own keys must be readable (an unknown prefix is ignored in silence)
+  bad=""; for s in "$SK"/*/; do k="$(basename "$s" | tr '[:lower:]' '[:upper:]')_SELFTEST_KEY"
+    [[ $(env "$k=yes" "$HERE/media-config" get "$k" no) == yes ]] || bad="$bad $k"; done
+  [[ -z $bad ]] && ok "config.key-prefix-per-skill" || ko "config.key-prefix-per-skill" "ignored:$bad"
+fi
+
 # ------------------------------------------------------------------ permission hook
 if sec hook; then
   hk() { python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1" \
@@ -74,7 +80,9 @@ if sec hook; then
   [[ $(hk "python3 -I \"$IL\" inspect element --id a") == *'"allow"'* ]] && ok "hook.allow-inspect" || ko "hook.allow-inspect" ""
   IM="$SK/image/scripts/image_ops.py"
   [[ $(hk "\"$IM\" check") == *'"allow"'* && $(hk "\"$IM\" info \"/a b/c.jpg\"") == *'"allow"'* ]] && ok "hook.allow-image-readonly" || ko "hook.allow-image-readonly" ""
-  for c in "\"$IM\" edit a.jpg -o b.jpg" "\"$IM\" info" "\"$IM\" info a.jpg; id" "/elsewhere/image_ops.py check" \
+  AU="$SK/audio/scripts/audio_ops.py"
+  [[ $(hk "python3 \"$AU\" check") == *'"allow"'* && $(hk "python3 \"$AU\" analyze \"/a b/c.wav\"") == *'"allow"'* ]] && ok "hook.allow-audio-readonly" || ko "hook.allow-audio-readonly" ""
+  for c in "python3 \"$AU\" clean a.wav -o b.wav" "python3 \"$AU\" analyze" "python3 /elsewhere/audio_ops.py check" "\"$IM\" edit a.jpg -o b.jpg" "\"$IM\" info" "\"$IM\" info a.jpg; id" "/elsewhere/image_ops.py check" \
            "python3 -I \"$IL\" edit --xpath x --op remove" "python3 -I \"$IL\" action quit" \
            "python3 -I \"$IL\" export /tmp/x.png" "python3 -I \"$IL\" ping && rm -rf /tmp/x" \
            "python3 -I \"$IL\" ping | sh" "python3 -I /elsewhere/skills/inkscape/scripts/inklive.py ping" \
@@ -194,7 +202,7 @@ if sec mcp; then
 fi
 
 # ------------------------------------------------------------------ per-skill hooks (added by each skill)
-for s in kdenlive voiceover transcribe blender image; do
+for s in kdenlive voiceover transcribe blender image audio; do
   if sec "$s"; then
     t="$SK/$s/scripts/selftest.sh"
     if [[ -x $t ]]; then

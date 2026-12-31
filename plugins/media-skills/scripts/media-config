@@ -11,7 +11,7 @@
   media-config reset SKILL              # forget setup + accepted limitations for SKILL
   media-config learnings-path           # local inbox for lessons learned while using the skills
 
-Skill names: inkscape blender kdenlive voiceover transcribe image. Messages are short English.
+Skill names: inkscape blender kdenlive voiceover transcribe image audio. Messages are short English.
 """
 import datetime
 import sys
@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import mediaconfig as mc  # noqa: E402
 
-SKILLS = ("inkscape", "blender", "kdenlive", "voiceover", "transcribe", "image")
+SKILLS = ("inkscape", "blender", "kdenlive", "voiceover", "transcribe", "image", "audio")
 
 
 def skill_key(prefix: str, skill: str) -> str:

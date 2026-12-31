@@ -12,6 +12,7 @@ when the script path resolves to this plugin's own copy:
 | `python3 -I …/inklive.py inspect selection\|layers\|defs\|view\|pages\|element [--id X]` | Reads the open document |
 | `…/skills/inkscape/scripts/ink.sh check` | Status report |
 | `…/skills/image/scripts/image_ops.py check` · `info FILE…` | Status report; size and metadata of pictures |
+| `python3 …/skills/audio/scripts/audio_ops.py check` · `analyze FILE…` | Status report; measures of recordings |
 | `…/scripts/env_detect [app]` | Environment detection |
 | `…/scripts/media-config path\|show\|get\|setup-status\|learnings-path` | Reads the configuration |
 

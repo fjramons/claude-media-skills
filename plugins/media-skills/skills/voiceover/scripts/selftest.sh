@@ -8,6 +8,12 @@ export XDG_CONFIG_HOME="$T/config"
 r=$(uv run --script "$D/voiceover.py" --check 2>&1 | tail -1); [[ $r == "STATUS "* ]] && echo "PASS voiceover.check" || echo "FAIL voiceover.check: $r"
 r=$(uv run --script "$D/voiceover.py" --text "Hola, esto es una prueba." --language es --output "$T/es prueba.wav" 2>&1 | tail -1)
 [[ $r == RESULT_OK* && -s "$T/es prueba.wav" && -s "$T/es prueba.sentences.json" ]] && echo "PASS voiceover.spanish" || echo "FAIL voiceover.spanish: ${r:0:160}"
+# with a document, the format comes from the --output extension; --format still wins
+printf 'Hola, esto es un documento.\n' > "$T/doc.md"
+uv run --script "$D/voiceover.py" "$T/doc.md" --language es --output "$T/doc uno.wav" >/dev/null 2>&1
+uv run --script "$D/voiceover.py" "$T/doc.md" --language es --output "$T/doc dos.wav" --format mp3 >/dev/null 2>&1
+[[ -s "$T/doc uno.wav" && ! -e "$T/doc uno.mp3" && -s "$T/doc dos.mp3" && ! -e "$T/doc dos.wav" ]] \
+  && echo "PASS voiceover.document-output-extension" || echo "FAIL voiceover.document-output-extension: $(ls "$T" | tr '\n' ' ')"
 # --remember must write to the user config, never into a read-only plugin copy
 cp -R "$D/../../.." "$T/plugin copy"; chmod -R a-w "$T/plugin copy"
 r=$(uv run --script "$T/plugin copy/skills/voiceover/scripts/voiceover.py" --remember en_F kokoro:af_heart 2>&1 | tail -1)

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audio-noisy-interview-for-podcast
+expected_outcome: |
+  An MP3 at about -16 LUFS with less background hiss than the original, the same length and the original untouched.
+context:
+  scaffold_script: place-files.sh

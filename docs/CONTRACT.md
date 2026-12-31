@@ -38,7 +38,7 @@ plugins/media-skills/
   no `setsid` directly (use `detach LOG CMD…`), no `sed -i`, no `stat -c` (use `file_mtime`), no
   `date -d`. Force `LC_ALL=C` around anything that parses numbers or tool output.
 - **Configuration:** read with `cfg KEY DEFAULT` / `mediaconfig.get`. Never `source` a config
-  file. Keys: `MEDIA_*`, `<SKILL>_*`, `ACCEPTED_LIMITATIONS_<SKILL>`, `SETUP_DONE_<SKILL>`.
+  file. Keys: `MEDIA_*`, `<SKILL>_*` (the prefix must be in `scripts/lib/mediaconfig.py` and `config.sh`), `ACCEPTED_LIMITATIONS_<SKILL>`, `SETUP_DONE_<SKILL>`.
   Personal data never goes in the skill folder: user preferences live in
   `mediaconfig.config_dir()` (`~/.config/claude-media-skills/`).
 - **Nothing writes inside the plugin folder** at run time (it may be read-only, and in git
@@ -93,4 +93,5 @@ plugins/media-skills/
 | `kdenlive/scripts/normalizar.sh`, `analizar.py`, `escenas.sh`, `desatendido.sh`, `kdenlive_proyecto.py`, `kflat.sh` | `normalize.sh`, `analyze.py`, `scenes.sh`, `unattended.sh`, `kdenlive_project.py`, `kmedia.sh` | same roles; `kmedia.sh melt\|ffmpeg\|ffprobe\|check ARGS` runs the tools that match the detected Kdenlive install |
 | `blender/scripts/render_noche.sh`, `postproceso_tras_render.sh`, `bmcp.py` | `render_overnight.sh`, `post_render.sh`, `bmcp.py` | same roles |
 | — | `image/scripts/image_ops.py` | `check \| info \| edit \| batch \| compose \| cutout \| upscale \| erase \| psd \| develop \| sheet \| fonts \| commands`; outputs with `-o`; last line `RESULT_OK {json}` |
+| — | `audio/scripts/audio_ops.py` | `check \| analyze \| clean \| separate \| master \| mix`; last line `RESULT_OK {json}`; `clean` and `master` keep the length and timing |
 | `optimize_video` from the author's dotfiles | `plugins/media-skills/scripts/optimize_video` | `optimize_video INPUT [OUTPUT]`: long-term archive encode (HEVC, quality-based), detected encoder; shared by blender and kdenlive |

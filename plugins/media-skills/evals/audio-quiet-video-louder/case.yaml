@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audio-quiet-video-louder
+expected_outcome: |
+  A video with the same picture and the sound at normal streaming loudness.
+context:
+  scaffold_script: place-files.sh

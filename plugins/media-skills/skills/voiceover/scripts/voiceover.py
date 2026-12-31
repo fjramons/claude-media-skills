@@ -637,7 +637,7 @@ def main():
     ap.add_argument("--voice", help="M, F or a specific voice (piper:... / kokoro:...)")
     ap.add_argument("--project", type=Path, help="folder with a project voices.json (default: the output folder)")
     ap.add_argument("--speed", type=float, default=1.0, help="1.0 normal; 0.9 slower; 1.1 faster")
-    ap.add_argument("--format", choices=("wav", "mp3", "opus"), help="default: mp3 for documents, the --output extension with --text")
+    ap.add_argument("--format", choices=("wav", "mp3", "opus"), help="default: the --output extension; otherwise mp3 for documents and wav with --text")
     ap.add_argument("--sentence-pause", type=float, default=0.3, help="seconds between sentences")
     ap.add_argument("--paragraph-pause", type=float, default=0.7, help="seconds between paragraphs")
     ap.add_argument("--keep-old", action="store_true", help="if the output exists, rename the old one with an _OLD suffix")
@@ -685,7 +685,8 @@ def main():
         text = src.read_text(encoding="utf-8")
         if src.suffix.lower() in (".md", ".markdown"):
             text = clean_markdown(text)
-        fmt = a.format or "mp3"
+        ext = a.output.suffix.lstrip(".").lower() if a.output else ""
+        fmt = a.format or (ext if ext in ("wav", "mp3", "opus") else "mp3")
         a.output = a.output or src.with_suffix("." + fmt)
     output = a.output.expanduser().resolve().with_suffix("." + fmt)
     output.parent.mkdir(parents=True, exist_ok=True)

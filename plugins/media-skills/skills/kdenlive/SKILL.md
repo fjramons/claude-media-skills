@@ -173,6 +173,11 @@ not regenerate from the JSON.
 - With several profiles or an edit longer than a few minutes, use `unattended.sh`.
 - `archive-av1` needs an AV1 encoder; if there is none, the script says so: offer `archive`.
 
+### Recordings with noise or low sound
+If a clip with speech sounds noisy, quiet or uneven, offer to fix it with the **`audio`** skill
+before assembling: `clean` and `master` write a new file with the same length, so it replaces the
+clip in the montage without moving anything. Do not do it unasked on clips that sound fine.
+
 ### Voice-over and narration
 If the edit has narration, or the user gives a script, use the **`voiceover`** skill without
 waiting for them to name it:
