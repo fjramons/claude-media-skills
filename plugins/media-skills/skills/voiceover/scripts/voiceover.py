@@ -4,7 +4,7 @@
 # dependencies = ["piper-tts>=1.5,<2", "numpy>=1.24,<3"]
 # ///
 """Text to speech (Spanish, English, ...) with Piper (CPU), Kokoro (GPU when available, optional) or
-Fish Audio Drama 3 (expressive and cloned voices, user-installed via audio.cpp, optional).
+Fish Audio Drama 3 (expressive and cloned voices via audio.cpp, optional).
 
   uv run voiceover.py FILE.md|.txt [options]             # document -> audio next to the original
   uv run voiceover.py --text "Hello..." --output f.wav   # a sentence or a script
@@ -12,6 +12,7 @@ Fish Audio Drama 3 (expressive and cloned voices, user-installed via audio.cpp, 
   uv run voiceover.py --remember en_F kokoro:af_heart    # add a voice to the user's favourites
   uv run voiceover.py --remember-pronunciation es AKS A-K-S [ENGINE]   # respell a word in the audio
   uv run voiceover.py --add-drama-voice NAME clip.wav "transcript"   # save a Drama 3 reference voice
+  uv run voiceover.py --install-drama                    # Apple Silicon: download Drama 3 (17 GB, ask first)
   uv run voiceover.py --clean                            # delete extra voices and Kokoro
   uv run voiceover.py --clean-kokoro                     # delete only Kokoro
   uv run voiceover.py --check                            # environment status, last line STATUS ...
@@ -46,6 +47,7 @@ PLUGIN_DIR = SKILL_DIR.parent.parent
 sys.dont_write_bytecode = True  # nothing is written inside the plugin
 sys.path.insert(0, str(PLUGIN_DIR / "scripts" / "lib"))
 import cleanup  # noqa: E402
+import drama_install  # noqa: E402
 import mediaconfig  # noqa: E402
 
 DEFAULT_VOICES = SCRIPT_DIR / "voices.default.json"      # read-only, ships with the plugin
@@ -326,12 +328,18 @@ DRAMA_GUIDE = "references/drama3.md"
 
 
 def drama_settings():
-    """User-installed audio.cpp CLI and Drama 3 GGUF, from config.env (never downloaded by this script)."""
+    """The user's own audio.cpp CLI and Drama 3 GGUF from config.env or, when they set none, the copy
+    that --install-drama downloaded (Apple Silicon only)."""
+    cli, model = mediaconfig.get("VOICEOVER_DRAMA_CLI"), mediaconfig.get("VOICEOVER_DRAMA_MODEL")
+    managed = not cli and not model and drama_install.installed()
+    mac = drama_install.supported()
     return {
-        "cli": mediaconfig.get("VOICEOVER_DRAMA_CLI"),
-        "model": mediaconfig.get("VOICEOVER_DRAMA_MODEL"),
-        "backend": mediaconfig.get("VOICEOVER_DRAMA_BACKEND", "cuda"),
-        "cpu_layers": mediaconfig.get("VOICEOVER_DRAMA_CPU_LAYERS", "40"),
+        "cli": str(drama_install.CLI) if managed else cli,
+        "model": str(drama_install.MODEL) if managed else model,
+        "managed": managed,
+        "backend": mediaconfig.get("VOICEOVER_DRAMA_BACKEND", "metal" if mac else "cuda"),
+        # Apple Silicon shares one memory: keeping experts "in system RAM" saves nothing there.
+        "cpu_layers": mediaconfig.get("VOICEOVER_DRAMA_CPU_LAYERS", "0" if mac else "40"),
         "threads": mediaconfig.get("VOICEOVER_DRAMA_THREADS", str(max(1, (os.cpu_count() or 4) - 2))),
     }
 
@@ -375,9 +383,22 @@ def add_drama_voice(name, wav, transcript):
                                     ensure_ascii=False))
 
 
-def synth_drama(voice, sentences, speed, tmp, seed):
+def install_drama():
+    try:
+        drama_install.install(warn)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        fail(str(e), 1 if drama_install.supported() else 2)
+
+
+def synth_drama(voice, sentences, speed, tmp, seed, install):
     s = drama_settings()
     problem = drama_problem(s)
+    if problem and drama_install.supported() and not s["cli"] and not s["model"]:
+        if not install:
+            fail(f"Drama 3 is not installed: download {drama_install.SIZE}. Ask the user and repeat with --install-drama.", 3)
+        install_drama()
+        s = drama_settings()
+        problem = drama_problem(s)
     if problem:
         fail(f"Drama 3 {problem}. It is installed by the user, not downloaded by this script: see {DRAMA_GUIDE} "
              "in the skill folder, ask the user, and set the paths with media-config.", 3)
@@ -614,7 +635,9 @@ def check():
     ds = drama_settings()
     problem = drama_problem(ds)
     if problem:
-        print(f"drama: {problem} (optional, user-installed; see {DRAMA_GUIDE})")
+        how = (f"--install-drama, {drama_install.SIZE}" if drama_install.supported() and not ds["cli"] and not ds["model"]
+               else "user-installed")
+        print(f"drama: {problem} (optional, {how}; see {DRAMA_GUIDE})")
     else:
         print(f"drama: configured (backend {ds['backend']}, cpu expert layers {ds['cpu_layers']}, "
               f"saved voices: {len(drama_voices())})")
@@ -646,6 +669,8 @@ def main():
     ap.add_argument("--keep-old", action="store_true", help="if the output exists, rename the old one with an _OLD suffix")
     ap.add_argument("--force", action="store_true", help="overwrite the output if it exists")
     ap.add_argument("--install-kokoro", action="store_true", help="allow installing Kokoro (large download, see --check)")
+    ap.add_argument("--install-drama", action="store_true",
+                    help="Apple Silicon: allow downloading Drama 3 (17 GB); alone, only installs it")
     ap.add_argument("--seed", type=int, default=123, help="Drama 3 sampling seed (same seed + voice = repeatable take)")
     ap.add_argument("--add-drama-voice", nargs=3, metavar=("NAME", "CLIP", "TRANSCRIPT"),
                     help="save a 3-30 s reference clip and its exact transcript as drama:NAME (user config)")
@@ -671,6 +696,11 @@ def main():
         return remember_pronunciation(a.remember_pronunciation)
     if a.clean or a.clean_kokoro:
         return clean(voices=a.clean)
+    if a.install_drama and a.text is None and a.file is None:
+        install_drama()
+        ask = cleanup.offer("drama")
+        print("RESULT_OK " + json.dumps({"installed": str(drama_install.DIR), **({"cleanup": ask} if ask else {})}))
+        return None
     if not shutil.which("ffmpeg"):
         fail("ffmpeg not found; run --check", 5)
 
@@ -727,7 +757,7 @@ def main():
         elif engine == "kokoro":
             sr = synth_kokoro(voice, spoken, a.speed, tmp, a.install_kokoro)
         elif engine == "drama":
-            sr = synth_drama(voice, spoken, a.speed, tmp, a.seed)
+            sr = synth_drama(voice, spoken, a.speed, tmp, a.seed, a.install_drama)
         else:
             fail(f"unknown engine: {engine}", 2)
         pcm, timings = assemble(pars, tmp, sr, a.sentence_pause, a.paragraph_pause)   # original text, not spoken
@@ -735,7 +765,8 @@ def main():
     dur = len(pcm) / sr
     timings_json.write_text(json.dumps({"voice": spec, "language": language, "duration": round(dur, 3),
                                         "pronunciations": used, "sentences": timings}, ensure_ascii=False, indent=1), encoding="utf-8")
-    ask = cleanup.offer("kokoro") if spec.startswith("kokoro:") else None
+    used_download = "kokoro" if engine == "kokoro" else "drama" if engine == "drama" and drama_settings()["managed"] else None
+    ask = cleanup.offer(used_download) if used_download else None
     print("RESULT_OK " + json.dumps({"output": str(output), "sentences_json": str(timings_json), "voice": spec,
                                      "language": language, "duration_s": round(dur, 1), "sentences": len(sentences),
                                      "pronunciations": used, "seconds": round(time.time() - t0, 1),

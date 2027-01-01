@@ -36,10 +36,27 @@ assert "AKS ejecuta Kubernetes" in text and "AKSX" in text and "A-K-S" not in te
 PY
 r=$(uv run --script "$D/voiceover.py" --text "El clúster AKS." --language es --no-pronunciations --output "$T/nopron.wav" 2>&1 | tail -1)
 [[ $r == *'"pronunciations": {}'* ]] && echo "PASS voiceover.no-pronunciations" || echo "FAIL voiceover.no-pronunciations: ${r:0:160}"
+# --install-drama: a damaged download is refused and deleted, a good one gets its name (nothing is downloaded)
+XDG_CACHE_HOME="$T/nocache" python3 - "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" "$T" <<'PY' && echo "PASS voiceover.drama-download-checksum" || echo "FAIL voiceover.drama-download-checksum"
+import hashlib, pathlib, subprocess, sys
+sys.dont_write_bytecode = True
+sys.path[:0] = [sys.argv[1], sys.argv[1] + "/../../../scripts/lib"]
+import cleanup, drama_install as d
+dst = pathlib.Path(sys.argv[2]) / "model.gguf"
+def curl(cmd, **k):
+    pathlib.Path(cmd[cmd.index("-o") + 1]).write_bytes(b"data"); return subprocess.CompletedProcess(cmd, 0)
+d.subprocess.run = curl
+try: d._fetch("https://x.invalid/m", dst, "0" * 64); sys.exit("accepted")
+except RuntimeError: pass
+assert not dst.exists() and not dst.with_name("model.gguf.part").exists()
+d._fetch("https://x.invalid/m", dst, hashlib.sha256(b"data").hexdigest()); assert dst.read_bytes() == b"data"
+assert cleanup.DOWNLOADS["drama"][2] == [d.DIR]
+PY
 # drama: user-installed engine, tested with a fake audiocpp_cli that mimics --batch-text-file
 VO=(uv run --script "$D/voiceover.py")
 unset VOICEOVER_DRAMA_CLI VOICEOVER_DRAMA_MODEL
-"${VO[@]}" --text "Hola." --language es --voice drama:x --output "$T/d0.wav" >/dev/null 2>&1
+# (an empty cache: it must not find, use or download a Drama 3 installed with --install-drama)
+UV_CACHE_DIR="$(uv cache dir)" XDG_CACHE_HOME="$T/nocache" "${VO[@]}" --text "Hola." --language es --voice drama:x --output "$T/d0.wav" >/dev/null 2>&1
 [[ $? -eq 3 ]] && echo "PASS voiceover.drama-not-configured-exit3" || echo "FAIL voiceover.drama-not-configured-exit3"
 ffmpeg -nostdin -loglevel error -f lavfi -i "sine=frequency=220:duration=1" "$T/short.wav"
 ffmpeg -nostdin -loglevel error -f lavfi -i "sine=frequency=220:duration=4" "$T/ref clip.wav"
