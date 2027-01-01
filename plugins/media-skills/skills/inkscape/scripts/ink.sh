@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sandboxed Inkscape for Claude (Linux: Flatpak or bubblewrap; macOS: sandbox-exec, experimental).
+# Sandboxed Inkscape for Claude (Linux: Flatpak or bubblewrap; macOS: sandbox-exec).
 #
 #   ink.sh check                      # status: backend, version, profile, bridge, live instance, setup
 #   ink.sh headless ARGS...           # inkscape without UI (export, --actions, --query-*)
@@ -132,29 +132,42 @@ bwrap_args() {
   printf '%s\n' --bind "$w" "$w" --bind "$PROFILE" "$PROFILE" --setenv HOME "$PROFILE/home" --chdir "$w"
 }
 
-sandbox_profile_macos() {
-  local w="$1" f="$BASE/sandbox.sb"
-  mkdir -p "$BASE"
-  # Experimental and NOT verified on a real Mac: allow by default, then deny network and the
-  # user's home/volumes, and re-allow only the working folder and the dedicated profile.
-  cat > "$f" <<EOF
-(version 1)
-(allow default)
-(deny network*)
-(deny file-read* file-write* (subpath "$HOME") (subpath "/Volumes") (subpath "/Users"))
-(allow file-read* file-write* (subpath "$w") (subpath "$PROFILE"))
-(allow file-read* (subpath "$HOME/Library/Fonts"))
-EOF
-  printf '%s\n' "$f"
+# Inkscape for macOS signs its Python so that only Inkscape can start it (launch constraint), and the
+# system kills it when run from here. Scripts use a Python of our own with the same libraries; inkex
+# itself is still read from Inkscape. It lives outside $PROFILE so that the sandbox cannot modify it.
+PY_ENV="$BASE/python-1"
+make_python_macos() {
+  local tmp
+  [[ -n $(cfg INKSCAPE_PYTHON) || -x $PY_ENV/bin/python ]] && return 0
+  have uv || fail "running Python scripts with Inkscape on macOS needs uv (https://docs.astral.sh/uv/)" 5
+  mkdir -p "$BASE"; tmp=$(mktemp -d "$BASE/python-tmp.XXXXXX")
+  msg "preparing Python for Inkscape scripts (first use only)"
+  if ! { uv venv --no-config -q --clear --python 3.12 "$tmp" &&
+         uv pip install --no-config -q --python "$tmp/bin/python" lxml==6.0.2 numpy==2.2.6 cssselect==1.3.0 tinycss2==1.5.1; } >&2; then
+    rm -rf "$tmp"; fail "could not prepare Python for Inkscape scripts" 1
+  fi
+  mv "$tmp" "$PY_ENV"
+}
+python_args_macos() {
+  [[ -z $(cfg INKSCAPE_PYTHON) ]] || return 0
+  printf '%s\n' -D "PYENV=$(cd -P "$PY_ENV" && pwd -P)" -D "PYBASE=$(cd -P "$(dirname "$(py_bin)")/.." && pwd -P)"
+}
+
+sandbox_args_macos() {
+  local w="$1" app="$INK_BIN"
+  [[ $app == *.app/Contents/* ]] && app="${app%%.app/Contents/*}.app"
+  mkdir -p "$PROFILE/tmp" "$PROFILE/home/Library"
+  [[ -e $PROFILE/home/Library/Fonts || ! -d $HOME/Library/Fonts ]] || ln -sfn "$HOME/Library/Fonts" "$PROFILE/home/Library/Fonts"
+  # The kernel compares real paths (/tmp and /var are links to /private/...), so links are resolved.
+  printf '%s\n' -f "$PLUGIN_DIR/scripts/lib/macos.sb" \
+    -D "HOME=$(cd -P "$HOME" && pwd -P)" -D "WORK=$(cd -P "$w" && pwd -P)" \
+    -D "STATE=$(cd -P "$PROFILE" && pwd -P)" -D "APP=$(resolve "$app")"
 }
 
 ensure_runnable() {
   case $BACKEND in
     flatpak|bwrap) ;;
-    sandbox-exec)
-      if [[ $(cfg INKSCAPE_SANDBOX_VERIFIED) != 1 ]] && ! limitation_accepted unverified-sandbox; then
-        fail "macOS sandbox is experimental and unverified; ask the user to accept it (limitation 'unverified-sandbox') before running Inkscape." 4
-      fi ;;
+    sandbox-exec) have sandbox-exec || fail "sandbox-exec is missing from this macOS" 5 ;;
     none)
       limitation_accepted no-sandbox || fail "no sandbox available for this Inkscape ($INK_KIND); ask the user before running it unsandboxed (limitation 'no-sandbox')." 4
       msg "WARNING: UNSANDBOXED: Inkscape can read the whole disk and the network in this run." ;;
@@ -176,7 +189,10 @@ run_inkscape() {
       mkdir -p "$PROFILE/home"; read_lines sb bwrap_args "$w"
       exec bwrap "${sb[@]}" "$INK_BIN" "$@" ;;
     sandbox-exec)
-      exec sandbox-exec -f "$(sandbox_profile_macos "$w")" env INKSCAPE_PROFILE_DIR="$PROFILE" "$INK_BIN" "$@" ;;
+      read_lines sb sandbox_args_macos "$w"
+      cd "$w"
+      exec sandbox-exec "${sb[@]}" env INKSCAPE_PROFILE_DIR="$PROFILE" HOME="$PROFILE/home" \
+        CFFIXED_USER_HOME="$PROFILE/home" TMPDIR="$PROFILE/tmp" "$INK_BIN" "$@" ;;
     none)
       exec env INKSCAPE_PROFILE_DIR="$PROFILE" "$INK_BIN" "$@" ;;
   esac
@@ -185,7 +201,7 @@ run_inkscape() {
 # run_python WORKDIR SCRIPT ARGS...  (script read on stdin; exec)
 run_python() {
   local w=$1 script=$2; shift 2
-  local -a sb=()
+  local -a sb=() py=()
   case $BACKEND in
     flatpak)
       read_lines sb flatpak_args "$w"
@@ -197,8 +213,12 @@ run_python() {
       exec bwrap "${sb[@]}" --setenv PYTHONPATH "$(ext_dir)" --setenv PYTHONDONTWRITEBYTECODE 1 \
         "$(py_bin)" -s - "$@" < "$script" ;;
     sandbox-exec)
-      exec sandbox-exec -f "$(sandbox_profile_macos "$w")" env PYTHONPATH="$(ext_dir)" PYTHONDONTWRITEBYTECODE=1 \
-        "$(py_bin)" -s - "$@" < "$script" ;;
+      make_python_macos
+      read_lines sb sandbox_args_macos "$w"; read_lines py python_args_macos
+      exec < "$script"; cd "$w"  # the script is opened before moving: its path can be relative
+      exec sandbox-exec "${sb[@]}" ${py[@]+"${py[@]}"} env HOME="$PROFILE/home" TMPDIR="$PROFILE/tmp" \
+        PYTHONPATH="$(ext_dir):$PY_ENV/lib/python3.12/site-packages" PYTHONDONTWRITEBYTECODE=1 \
+        "$(py_bin)" -s - "$@" ;;
     none)
       exec env PYTHONPATH="$(ext_dir)" PYTHONDONTWRITEBYTECODE=1 "$(py_bin)" -s - "$@" < "$script" ;;
   esac
@@ -213,7 +233,7 @@ ext_dir() {  # Inkscape's bundled extensions folder (inkex) for non-Flatpak inst
 }
 py_bin() {
   local p; p=$(cfg INKSCAPE_PYTHON)
-  [[ -z $p && -x ${INK_BIN%/MacOS/inkscape}/Resources/bin/python3 ]] && p="${INK_BIN%/MacOS/inkscape}/Resources/bin/python3"
+  [[ -z $p && $INK_KIND == macapp ]] && p=$("$PY_ENV/bin/python" -I -c 'import os, sys; print(os.path.realpath(sys.executable))')  # the real file: the sandbox does not see uv's links
   printf '%s' "${p:-python3}"
 }
 
@@ -252,7 +272,7 @@ case $cmd in
     case $BACKEND in
       flatpak) echo "sandbox: flatpak (no network, gvfs blocked, working folder only)" ;;
       bwrap) echo "sandbox: bubblewrap (no network, working folder only)" ;;
-      sandbox-exec) echo "sandbox: sandbox-exec (EXPERIMENTAL, unverified)"; [[ $(cfg INKSCAPE_SANDBOX_VERIFIED) == 1 ]] || ok=${ok/#0/1} ;;
+      sandbox-exec) echo "sandbox: sandbox-exec (no network, working folder only)" ;;
       none) echo "sandbox: NONE AVAILABLE ($INK_KIND)"; [[ $ok == 0 ]] && ok=1 ;;
     esac
     if [[ $BACKEND == flatpak ]] && have gdbus; then

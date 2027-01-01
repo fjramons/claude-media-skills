@@ -54,6 +54,9 @@ except ImportError:
     pass
 
 TAG = "[image]"
+SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # macOS
+# macOS translates style names ("Arial Negrita"), but not those of this family, which every Mac has
+BOLD_FONT = "Avenir Next Bold" if sys.platform == "darwin" else "DejaVu Sans Bold"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "claude-media-skills" / "image"
 RAW = {".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".sr2", ".raf", ".orf", ".rw2", ".pef", ".srw", ".dng", ".rwl", ".x3f", ".raw"}
 READ = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".heic", ".heif", ".avif", ".bmp", ".gif", ".psd", ".xcf"}
@@ -91,6 +94,21 @@ def detect(app):
         return {"found": False}
 
 
+def tool_path(app, info):
+    """The command-line tool of an application that is not a Flatpak, or None when it does not bring it."""
+    name = os.path.basename(APPS[app][0])
+    if info["kind"] == "macapp":
+        inside = Path(info["path"]) / "Contents"
+        return next((str(p) for p in (inside / "MacOS" / name, inside / "Resources" / "bin" / name) if p.is_file()), None)
+    return shutil.which(name) or next((str(p) for p in [Path(info["path"]).parent / name] if p.exists()), None)
+
+
+def confined(info):
+    """Whether the programs of this installation can be closed to one folder without network."""
+    return info["kind"] == "flatpak" or (sys.platform == "linux" and bool(shutil.which("bwrap"))) \
+        or (sys.platform == "darwin" and os.access(SANDBOX_EXEC, os.X_OK))
+
+
 def sandbox(app, stage, info=None):
     """Command prefix that runs `app` seeing only `stage`, without network."""
     info = info or detect(app)
@@ -100,9 +118,10 @@ def sandbox(app, stage, info=None):
     if info["kind"] == "flatpak":
         return ["flatpak", "run", "--sandbox", f"--filesystem={stage}", *(["--device=dri"] if gpu else []),
                 *[f"--env={k}={v}" for k, v in stage_env(stage).items()], f"--command={command}", info["path"]]
-    binary = shutil.which(os.path.basename(command)) or str(Path(info["path"]).parent / os.path.basename(command))
-    if not os.path.exists(binary):
-        die(f"{app} was found at {info['path']} but its command-line tool {os.path.basename(command)} was not", 5)
+    binary = tool_path(app, info)
+    if not binary:
+        die(f"{app} was found at {info['path']} but its command-line tool {os.path.basename(command)} was not"
+            + (". darktable 5.8.0 for macOS was published without it: it needs a later version" if app == "darktable" and info["kind"] == "macapp" else ""), 5)
     env = ["env", *[f"{k}={v}" for k, v in stage_env(stage).items()]]
     if sys.platform == "linux" and shutil.which("bwrap"):
         hide = [x for d in ("/home", "/root", "/tmp", "/media", "/mnt", "/run") if os.path.isdir(d) for x in ("--tmpfs", d)]
@@ -110,6 +129,12 @@ def sandbox(app, stage, info=None):
         return ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", *hide,
                 "--ro-bind", real, real, "--bind", str(stage), str(stage), "--unshare-all", "--die-with-parent",
                 "--setenv", "HOME", str(stage), *env, real]
+    if sys.platform == "darwin" and confined(info):
+        real = os.path.realpath(binary)
+        bundle = os.path.realpath(info["path"]) if info["kind"] == "macapp" else os.path.dirname(real)
+        params = {"HOME": os.path.realpath(Path.home()), "WORK": os.path.realpath(stage), "STATE": os.path.realpath(stage), "APP": bundle}
+        return [SANDBOX_EXEC, "-f", str(PLUGIN / "scripts" / "lib" / "macos.sb"), *[x for k, v in params.items() for x in ("-D", f"{k}={v}")],
+                *env, *[f"{k}={stage}" for k in ("HOME", "CFFIXED_USER_HOME", "TMPDIR")], real]
     if "no-sandbox" not in mediaconfig.get("ACCEPTED_LIMITATIONS_IMAGE", "").split(","):
         die(f"{app} cannot be sandboxed here (install bubblewrap or the Flatpak). Continue without a sandbox "
             "only if the user accepts the limitation no-sandbox", 4)
@@ -268,8 +293,11 @@ def cmd_check(_a):
     for app, (_c, _g, use) in APPS.items():
         i = detect(app)
         if i.get("found"):
-            box = "sandbox ok" if i["kind"] == "flatpak" or (sys.platform == "linux" and shutil.which("bwrap")) else "NO SANDBOX"
-            print(f"{app}: {i.get('version') or '?'} ({i['kind']}, {box}) - {use}")
+            lacks = "" if i["kind"] == "flatpak" or tool_path(app, i) else f", WITHOUT {os.path.basename(_c)}: it cannot be used"
+            if lacks:
+                missing.append(app)
+            box = "sandbox ok" if confined(i) else "NO SANDBOX"
+            print(f"{app}: {i.get('version') or '?'} ({i['kind']}, {box}{lacks}) - {use}")
         else:
             missing.append(app)
             print(f"{app}: not installed - {use}")
@@ -450,7 +478,7 @@ def cmd_compose(a):
                 ops.append({"op": "layer", "path": staged_item(p, st, f"item{n}", i.get("trim", True)), "name": i.get("name", p.stem),
                             **{k: i[k] for k in ("x", "y", "w", "h", "shadow") if k in i}})
             elif "text" in i:
-                ops.append({"op": "text", "text": i["text"], "font": i.get("font", "DejaVu Sans Bold"), "size": i.get("size", h // 9),
+                ops.append({"op": "text", "text": i["text"], "font": i.get("font", BOLD_FONT), "size": i.get("size", h // 9),
                             "x": i.get("x", w // 20), "y": i.get("y", h // 20), "max_w": i.get("max_w", w - 2 * (w // 20)),
                             **{k: i[k] for k in ("color", "align", "shadow") if k in i}})
             else:
@@ -620,9 +648,11 @@ def cmd_upscale(a):
         alpha = im.getchannel("A") if "A" in im.getbands() else None
         with Stage() as st:
             im.convert("RGB").save(st / "in.png")
-            cmd = sandbox("upscayl", st)
+            info = detect("upscayl")
+            cmd = sandbox("upscayl", st, info)
+            models = f"{info['path']}/Contents/Resources/models" if info["kind"] == "macapp" else "/app/upscayl/resources/models"
             r = engine([*cmd, "-i", str(st / "in.png"), "-o", str(st / "out.png"), "-s", str(a.scale), "-n", a.model,
-                        "-m", "/app/upscayl/resources/models"], 600, "Upscayl")
+                        "-m", models], 600, "Upscayl")
             if not (st / "out.png").is_file():
                 die("Upscayl produced no image: " + (r.stderr or r.stdout)[-400:])
             with Image.open(st / "out.png") as big:

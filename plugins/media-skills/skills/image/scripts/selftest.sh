@@ -60,12 +60,27 @@ P
 # --- a program that is missing, and one that fails
 FB="$T/bin"; mkdir -p "$FB"
 for t in bash sh env cat sed awk grep head tail tr cut uname dirname basename seq sort mktemp python3 uv stat bwrap; do p=$(command -v "$t") && ln -sf "$p" "$FB/$t"; done
-rc "missing-program" 5 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
+rc "missing-program" 5 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" ENV_DETECT_APPS_DIRS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
 if [[ -e $FB/bwrap ]]; then
   printf '#!/bin/sh\necho "GIMP 3.2.8"\nexit 1\n' > "$FB/gimp"; cp "$FB/gimp" "$FB/gimp-console"; chmod +x "$FB/gimp" "$FB/gimp-console"
   rc "failing-program" 1 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
   rm "$FB/bwrap"
   rc "no-sandbox-needs-consent" 4 env PATH="$FB" ENV_DETECT_HOME_APPS="$T/none" "$D/image_ops.py" edit "$A" -o "$W/x.jpg"
+elif [[ $(uname -s) == Darwin ]]; then
+  # a stand-in for GIMP that tries to leave its folder
+  G="$T/My Apps/GIMP.app/Contents"; mkdir -p "$G/MacOS"; echo secret > "$T/secret"
+  printf '<plist><dict><key>CFBundleShortVersionString</key>\n<string>3.2.8</string></dict></plist>\n' > "$G/Info.plist"
+  { echo '#!/bin/sh'; echo "s='$T/secret'"; echo "h='$HOME'"; cat <<'F'
+cat "$s" >/dev/null 2>&1 && echo LEAK-read >&2
+echo x 2>/dev/null > "$s.new" && echo LEAK-write >&2
+ls "$h/Documents" >/dev/null 2>&1 && echo LEAK-home >&2
+/usr/bin/nc -z -w 2 1.1.1.1 443 >/dev/null 2>&1 && echo LEAK-network >&2
+echo SEALED-END >&2
+exit 1
+F
+  } > "$G/MacOS/gimp"; cp "$G/MacOS/gimp" "$G/MacOS/gimp-console"; chmod +x "$G"/MacOS/*
+  out=$(ENV_DETECT_APPS_DIRS="$T/My Apps" "$D/image_ops.py" edit "$A" -o "$W/x.jpg" 2>&1); c=$?
+  [[ $c -eq 1 && $out == *SEALED-END* && $out != *LEAK* ]] && ok "macos-sandbox" || ko "macos-sandbox" "$c $out"
 else echo "SKIP image.sandbox: bwrap not installed"; fi
 # a stand-in for rembg (nothing is downloaded): keeps an ellipse; the rest of uv is the real one
 mkdir -p "$T/rembg/models/isnet-general-use" "$T/fakeuv"
@@ -122,12 +137,14 @@ P
 )
   [[ $px == clean ]] && ok "erase" || ko "erase" "$px $out"
 else echo "SKIP image.erase: PhotoCraft not installed"; fi
-if found upscayl && [[ -e /dev/dri/renderD128 ]]; then
+if found upscayl && [[ -e /dev/dri/renderD128 || $(uname -s) == Darwin ]]; then
   out=$(I upscale "$W/sujeto.png" -o "$W/u.png" --scale 2 --model upscayl-lite-4x 2>&1)
   [[ $out == *'"size": [800, 800], "mode": "RGBA"'* && $out == *'"transparent": true'* ]] && ok "upscale-keeps-transparency" || ko "upscale-keeps-transparency" "$out"
 else echo "SKIP image.upscale: Upscayl or a GPU not available"; fi
 if found darktable; then
-  echo "not a raw" > "$W/falso.nef"; rc "develop-refuses-fake-raw" 1 I develop "$W/falso.nef" -o "$W/r.jpg"
+  echo "not a raw" > "$W/falso.nef"; out=$(I develop "$W/falso.nef" -o "$W/r.jpg" 2>&1); c=$?
+  if [[ $c -eq 5 && $out == *darktable-mcp* ]]; then echo "SKIP image.develop: this darktable has no darktable-mcp"
+  elif [[ $c -eq 1 ]]; then ok "develop-refuses-fake-raw"; else ko "develop-refuses-fake-raw" "exit $c, expected 1: ${out: -200}"; fi
 else echo "SKIP image.develop: darktable not installed"; fi
 [[ $(sum "$A") == "$before" ]] && ok "original-untouched" || ko "original-untouched" "the original changed"
 left=$(ls -d "${XDG_CACHE_HOME:-$HOME/.cache}"/claude-media-skills/image/job-* 2>/dev/null | wc -l); [[ $left -eq 0 ]] && ok "staging-removed" || ko "staging-removed" "$left folders left"

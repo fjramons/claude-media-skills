@@ -1,0 +1,30 @@
+; macOS sandbox shared by inkscape (ink.sh) and image (image_ops.py), for `sandbox-exec -f`.
+; Same idea as the bubblewrap setup on Linux: the system is read-only, the user's folders are hidden,
+; there is no network, and only the folders WORK and STATE can be written.
+; Parameters (-D NAME=value, real paths without symbolic links): HOME, WORK, STATE, APP and,
+; optionally, PYENV and PYBASE (a Python environment and its interpreter, read-only).
+(version 1)
+(allow default)
+(deny network*)
+(deny appleevent-send)            ; no driving other applications
+(deny lsopen)                     ; no opening files or links in applications outside the sandbox
+(deny mach-lookup
+  (global-name "com.apple.nsurlsessiond")        ; downloads made by the system for the program
+  (global-name "com.apple.pasteboard.1")         ; clipboard
+  (global-name "com.apple.coreservices.appleevents")
+  (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))  ; keychain
+; No starting other applications: GIMP, for instance, runs darktable on every start, outside its own
+; folder, and macOS then shows the user a warning if darktable is not approved yet.
+(deny process-exec* (subpath "/Applications") (subpath "/Users") (subpath (param "HOME")) (subpath "/Volumes"))
+(allow process-exec* (subpath (param "APP")))
+(if (param "PYENV") (allow process-exec* (subpath (param "PYBASE"))))
+(deny file-write*)
+(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper") (subpath "/dev/fd"))
+(deny file-read*
+  (subpath "/Users") (subpath (param "HOME")) (subpath "/Volumes")
+  (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath "/private/var/folders") (subpath "/private/var/root"))
+(allow file-read-metadata (path-ancestors (param "WORK")) (path-ancestors (param "STATE")) (path-ancestors (param "APP")))
+(allow file-read* (subpath (param "APP")) (subpath (string-append (param "HOME") "/Library/Fonts")))
+(if (param "PYENV") (allow file-read* (subpath (param "PYENV")) (subpath (param "PYBASE"))))
+(if (param "PYENV") (allow file-read-metadata (path-ancestors (param "PYENV")) (path-ancestors (param "PYBASE"))))
+(allow file-read* file-write* (subpath (param "WORK")) (subpath (param "STATE")))
