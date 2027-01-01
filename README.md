@@ -20,12 +20,13 @@ relays every script message in the language you use).
 
 | | Linux | macOS |
 |---|---|---|
-| Status | Supported and tested | **Experimental, not tested** |
-| Inkscape sandbox | Flatpak sandbox (+ gvfs blocked) or bubblewrap | `sandbox-exec` profile, **unverified**: treated as "no sandbox" until you accept it |
+| Status | Supported and tested | Tested on Apple Silicon (macOS 27); Intel Macs not tested |
+| Inkscape sandbox | Flatpak sandbox (+ gvfs blocked) or bubblewrap | `sandbox-exec`: no network, working folder only |
+| Image programs | Flatpak sandbox or bubblewrap | `sandbox-exec`; RAW development needs a darktable later than 5.8.0 |
 | Inkscape live mode | Flatpak build + D-Bus | Not available (headless only) |
 | Video encoding | NVENC (NVIDIA), VAAPI, or software x264/x265 | VideoToolbox, or software |
 | Transcription | CUDA if available, else CPU (int8) | CPU (int8); `mlx-whisper` suggested |
-| Voice | Piper (CPU), Kokoro (CUDA/CPU) | Piper (CPU), Kokoro (MPS/CPU) |
+| Voice | Piper (CPU), Kokoro (CUDA/CPU), Drama 3 (installed by the user) | Piper (CPU), Kokoro (MPS/CPU, not tested), Drama 3 (on demand, Apple Silicon) |
 
 Windows and WSL are not supported.
 

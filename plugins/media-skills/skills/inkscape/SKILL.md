@@ -31,7 +31,7 @@ Scripts live in `${CLAUDE_SKILL_DIR}/scripts/`. The path may contain spaces: **a
 | `… ink.sh live [F.svg]` / `… ink.sh stop` | Open or close the dedicated "Inkscape for Claude" window (Linux Flatpak only). |
 | `python3 -I "${CLAUDE_SKILL_DIR}/scripts/inklive.py" …` | Live bridge to that window: `ping`, `inspect`, `edit`, `action`, `export`, `open`. |
 | `… ink.sh actions` | List of all Inkscape actions. |
-| `… ink.sh fonts` | Font families Inkscape can use. Pick from this list (DejaVu Sans Bold is a safe bold default). |
+| `… ink.sh fonts` | Font families Inkscape can use. Pick from this list (safe bold default: DejaVu Sans Bold on Linux, Avenir Next Bold on macOS). |
 | `… ink.sh py "${CLAUDE_SKILL_DIR}/scripts/recolor.py" IN.svg OUT.svg …` | Recolour: `--map "#old=#new"`, or `--ids a,b --fill "#hex"`, or `--all --fill …`. |
 
 `ping` and `inspect` of the live bridge are read-only and the plugin lets them run without a
@@ -46,9 +46,9 @@ If `check` shows `setup: pending` or `STATUS` is not `ok`, follow the first-run 
   gives the best sandbox and live mode). macOS: `brew install --cask inkscape`.
 - **Sandbox per platform.** Linux Flatpak: full sandbox and live mode. Linux native/AppImage:
   bubblewrap sandbox if `bwrap` is installed, no live mode. Snap, or no `bwrap`: no sandbox.
-  macOS: `sandbox-exec` profile, **experimental and unverified**, and no live mode.
+  macOS: `sandbox-exec` sandbox, no live mode; `ink.sh py` needs `uv`.
 - When `ink.sh` refuses with exit code 4, it needs a limitation the user has not accepted
-  (`no-sandbox` or `unverified-sandbox`). Explain the risk in plain words, ask, and only on an
+  (`no-sandbox`). Explain the risk in plain words, ask, and only on an
   explicit yes record it with
   `"${CLAUDE_PLUGIN_ROOT}/scripts/media-config" setup-done inkscape "<limitations>"`.
   Without a working sandbox, warn again every time you open a third-party SVG.

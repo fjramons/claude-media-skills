@@ -21,7 +21,7 @@ from `env_detect` (`gpu.best`) and confirmed with a 1-frame encode; if it fails,
 render device exists) and then software are tried. `MEDIA_FORCE_ENCODER` forces one.
 `RESULT_OK` reports `encoder` and `backend`.
 
-| Profile | nvenc (tested reference) | videotoolbox (unverified) | vaapi | software |
+| Profile | nvenc (tested reference) | videotoolbox (tested on an M4) | vaapi | software |
 |---|---|---|---|---|
 | youtube | h264_nvenc p6 vbr cq 19 | h264_videotoolbox q 65 | h264_vaapi qp 20 | libx264 medium crf 19 |
 | archive | hevc_nvenc p6 vbr cq 22 p010 | hevc_videotoolbox q 60 main10 | hevc_vaapi qp 24 (8-bit) | libx265 medium crf 22 10-bit* |

@@ -71,7 +71,7 @@ If `kmedia.sh check` prints `setup: pending` or `STATUS` is not `ok`, follow the
 | | Linux | macOS |
 |---|---|---|
 | Kdenlive tools | Flatpak (`flatpak run --command=melt…`) or native `melt`/`ffmpeg` | `Kdenlive.app/Contents/MacOS/melt`, ffmpeg from the app or Homebrew |
-| Hardware encoder | NVENC (NVIDIA) or VAAPI (Intel/AMD) | VideoToolbox (Apple Silicon; unverified) |
+| Hardware encoder | NVENC (NVIDIA) or VAAPI (Intel/AMD) | VideoToolbox (Apple Silicon) |
 | `/tmp` | The Flatpak **does not see `/tmp`**: never put media or outputs there | No restriction |
 | Stopping an unattended job | `kill -- -$(cat pid)` (whole process group) | `kill $(cat pid)` |
 | Fonts for titles | `fc-list` of the same install | `fc-list` if present, otherwise Helvetica |

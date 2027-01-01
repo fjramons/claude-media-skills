@@ -51,7 +51,7 @@ nothing important in the bottom right corner: YouTube puts the duration there.
   "items": [
     {"image": "person.png", "x": 740, "y": 90, "h": 630, "shadow": true},
     {"text": "Three days by bike", "x": 60, "y": 90, "size": 130, "max_w": 640,
-     "font": "DejaVu Sans Bold", "color": "#ffd84a", "align": "left", "shadow": true}
+     "color": "#ffd84a", "align": "left", "shadow": true}
   ]
 }
 ```

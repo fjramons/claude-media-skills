@@ -9,10 +9,11 @@ On 2026-12-01 two Inkscape MCP servers were reviewed: aravindev/inkscape_mcp@7f0
 1. **A sandbox on every call** (`ink.sh`). The backend depends on how Inkscape is installed (`ink.sh check` shows which one is in use; `INKSCAPE_BACKEND` overrides it):
    - **Flatpak (Linux, full):** `--nofilesystem=host` plus only the working folder and the dedicated profile; `--unshare=network`: no network. It is the only backend with live mode.
    - **bubblewrap (Linux native or AppImage, when `bwrap` is installed):** read-only view of the system, private `/tmp` and `/run`, `--unshare-all` (no network), the home folders and data mounts hidden behind empty tmpfs, and only the working folder and the profile mounted read-write (fonts read-only). No live mode.
-   - **sandbox-exec (macOS): experimental and NOT verified on a real Mac.** A profile that denies network and the user's home and volumes and re-allows only the working folder, the profile and the user's fonts. `ink.sh` refuses to use it (exit code 4) until the user accepts the `unverified-sandbox` limitation or `INKSCAPE_SANDBOX_VERIFIED=1` is set after a passing `ink.sh probe` on that Mac.
+   - **sandbox-exec (macOS):** the profile `scripts/lib/macos.sb`, shared with the image skill. No network; the user's home, the other volumes and the temporary folders are hidden; only the working folder and the profile can be written (fonts read-only). It also denies starting or controlling other applications, the clipboard and the keychain. Tested on macOS 27 (Apple Silicon); Apple marks `sandbox-exec` as deprecated, so run `ink.sh probe` after a major macOS update. No live mode.
+   - On macOS, scripts (`ink.sh py`) do not run with Inkscape's own Python: it is signed so that only Inkscape can start it, and macOS kills it otherwise. `ink.sh` prepares a small Python environment with `uv` the first time (`lxml`, `numpy`, `cssselect`, `tinycss2`) and reads `inkex` from Inkscape. It is read-only inside the sandbox.
    - **none (Snap, or native without `bwrap`):** no sandbox. `ink.sh` refuses (exit code 4) unless the user has accepted the `no-sandbox` limitation; then every third-party SVG needs an explicit warning.
 2. **gvfs blocked** in the Flatpak (`--no-talk-name=org.gtk.vfs.*`, no `xdg-run/gvfs*`, `GIO_USE_VFS=local`); the other backends also set `GIO_USE_VFS=local` and `GVFS_DISABLE_FUSE=1`, and bubblewrap drops the session D-Bus. **Tested:** without this block, Inkscape downloaded `http://…` from an SVG through the host's gvfsd, even with `--unshare=network`. With the block, no request goes out.
-3. **Self-test: `ink.sh probe`.** From inside the active sandbox, it tries to read a file outside the working folder and to open a TCP connection to a listener on the host loopback. Both must fail: it prints `PROBE_OK`, or `PROBE_FAIL` with what got through (`read-outside`, `network`). Run it after installing, after changing backend, and before trusting the macOS profile.
+3. **Self-test: `ink.sh probe`.** From inside the active sandbox, it tries to read a file outside the working folder and to open a TCP connection to a listener on the host loopback. Both must fail: it prints `PROBE_OK`, or `PROBE_FAIL` with what got through (`read-outside`, `network`). Run it after installing, after changing backend, and after a major macOS update.
 4. **Dedicated live instance** (`--app-id-tag=claude` → `org.inkscape.Inkscape.claude`), the "Inkscape for Claude" window:
    - it has its own profile (`$XDG_DATA_HOME/inkscape-claude/profile`, by default under `~/.local/share`; configurable with `INKSCAPE_CLAUDE_HOME`);
    - it lives alongside the user's normal Inkscape, which is not touched.
@@ -27,7 +28,8 @@ On 2026-12-01 two Inkscape MCP servers were reviewed: aravindev/inkscape_mcp@7f0
 - The sandbox sees the whole working folder: an SVG can reference other files in that same folder.
 - An SVG with malicious visible text can influence the model if an exported PNG is looked at. Rendered text is data too.
 - The `edit_xml` extension can insert any XML into the open document (for example `<image href="file://…">`). The sandbox limits what Inkscape can read to the working folder.
-- With the `none` backend, or the unverified macOS profile, none of the above isolation is guaranteed: that is why both need the user's explicit acceptance.
+- On macOS a program in the sandbox can still see the list of running processes and talk to most system services.
+- With the `none` backend none of the above isolation is guaranteed: that is why it needs the user's explicit acceptance.
 
 ## Updating the bridge
 

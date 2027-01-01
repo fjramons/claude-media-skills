@@ -3,14 +3,25 @@
 | Program | Used for | Install (Linux) | macOS |
 |---|---|---|---|
 | GIMP ≥ 3.0 | `edit`, `batch`, `compose` | `flatpak install --user flathub org.gimp.GIMP` | `brew install --cask gimp` |
-| darktable with `darktable-mcp` (5.8 tested) | `develop` | `flatpak install --user flathub org.darktable.Darktable` | `brew install --cask darktable` |
-| Upscayl | `upscale` | `flatpak install --user flathub org.upscayl.Upscayl` | not supported by this skill |
-| PhotoCraft (early version) | `erase`, `psd`, MCP | bundle from https://github.com/storytold/photocraft/releases, then `flatpak install --user FILE` | see its releases |
+| darktable with `darktable-mcp` (5.8 tested) | `develop` | `flatpak install --user flathub org.darktable.Darktable` | the `.dmg` from https://github.com/darktable-org/darktable/releases (see below) |
+| Upscayl | `upscale` | `flatpak install --user flathub org.upscayl.Upscayl` | `brew install --cask upscayl` |
+| PhotoCraft (early version) | `erase`, `psd`, MCP | bundle from https://github.com/storytold/photocraft/releases, then `flatpak install --user FILE` | the `.dmg` for your processor from its releases |
 | rembg | `cutout` | nothing: `uv` brings it on first use | the same |
 
 The Flatpak builds are recommended on Linux because the script can close them to a single folder
-without network. Native builds use bubblewrap; without it, and on macOS, the script stops with exit
-4 until the user accepts `no-sandbox` (`media-config setup-done image "no-sandbox"`).
+without network. Native builds use bubblewrap; without it the script stops with exit 4 until the
+user accepts `no-sandbox` (`media-config setup-done image "no-sandbox"`).
+
+On macOS every program runs inside `sandbox-exec` (`scripts/lib/macos.sb`): no network, none of the
+user's folders, and no starting other applications. Notes for macOS:
+
+- **darktable 5.8.0 cannot be used yet.** Its macOS package was published without `darktable-mcp`
+  (fixed by the project after that release), so `develop` stops with exit 5 and `check` says so. It
+  needs a later version. The package is not notarised by Apple: the first time, the user has to
+  approve it in System Settings > Privacy & Security. Never remove that protection for them.
+- Upscayl uses its own models, from inside the application. Tested with 2.15.0 on Apple Silicon.
+- The default bold font is Avenir Next Bold: DejaVu is not on a Mac, and macOS translates the style
+  names of most fonts, so take names from `image_ops.py fonts`.
 
 ## Why this split
 
