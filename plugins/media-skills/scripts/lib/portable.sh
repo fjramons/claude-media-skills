@@ -13,14 +13,15 @@ abspath() {
   local IFS=/
   local -a parts stack=()
   read -r -a parts <<< "$p"
-  for part in "${parts[@]}"; do
+  # ${a[@]+"${a[@]}"}: with set -u, bash < 4.4 calls an empty array unbound (abspath /)
+  for part in ${parts[@]+"${parts[@]}"}; do
     case $part in
       ""|.) ;;
       ..) [[ ${#stack[@]} -gt 0 ]] && unset "stack[$((${#stack[@]}-1))]" ;;
       *) stack+=("$part") ;;
     esac
   done
-  for part in "${stack[@]}"; do out="$out/$part"; done
+  for part in ${stack[@]+"${stack[@]}"}; do out="$out/$part"; done
   printf '%s\n' "${out:-/}"
 }
 

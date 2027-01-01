@@ -57,7 +57,7 @@ def main(argv):
         cmd = ["flatpak", "run", "--sandbox", *[f"--filesystem={d}:ro" for d in read[1:]], f"--filesystem={work}",
                "--command=photocraft-cli", info["path"]]
     else:
-        cli = shutil.which("photocraft-cli") or str(Path(info["path"]).parent / "photocraft-cli")
+        cli = shutil.which("photocraft-cli") or str(Path(info["run"]).parent / "photocraft-cli")
         if not os.path.exists(cli):
             die("photocraft-cli was not found next to PhotoCraft", 5)
         cmd = [cli]

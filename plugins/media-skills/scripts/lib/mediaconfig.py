@@ -3,6 +3,8 @@
 Same rules as config.sh: the file is parsed (KEY=value), never executed; only
 whitelisted keys; environment variables win. Standard library only.
 """
+from __future__ import annotations  # macOS ships Python 3.9
+
 import os
 import re
 import tempfile

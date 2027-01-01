@@ -167,7 +167,7 @@ print(s.server_port, flush=True)
 s.serve_forever()
 PY
 python3 -I "$T/site.py" > "$T/port" 2>/dev/null & site=$!
-for _ in {1..50}; do [[ -s $T/port ]] && break; sleep 0.1; done
+for _ in {1..300}; do [[ -s $T/port ]] && break; sleep 0.1; done  # macOS can take several seconds to resolve the name
 ol() { NO_PROXY=127.0.0.1 XDG_CACHE_HOME="$T/cache" OBJECT_LIBRARY_TEST_SITE="http://127.0.0.1:$(cat "$T/port")" python3 -I "$D/object_library.py" "$@" 2>&1; }
 r=$(ol search MUG); s=$(ol search blue sofa); ol search unicorn >/dev/null; rc=$?
 [[ $r == *'{"polyhaven": 1, "simready": 4, "amazon": 0, "google": 1}'* && $r == *'polyhaven:mug_iron | Iron Mug | 10x8x9 cm | 7 faces'* \
@@ -181,7 +181,7 @@ again=$(ol get amazon:B01 "$T/models"); none=$(ol show google:Nope); ol show sim
 [[ $big == *'over the limit of 200 MB'* && $bad == *'arrived damaged'* && $out == *'unexpected path'* && $again == *'already exists'* && $none == *'use search'* \
   && $rc -eq 2 && $(ls -A "$T/models") == "$n" ]] && echo "PASS blender.objects-refusals" || echo "FAIL blender.objects-refusals: rc=$rc | $big | $bad | $out | $again | $none"
 kill "$site" 2>/dev/null; wait "$site" 2>/dev/null
-sed -i 's/"cm": null/"cm": [10, 10, 20]/' "$T/models/Mug_Blue/object.json"
+sed 's/"cm": null/"cm": [10, 10, 20]/' "$T/models/Mug_Blue/object.json" > "$T/object.json" && mv "$T/object.json" "$T/models/Mug_Blue/object.json"
 r=$(PYTHONDONTWRITEBYTECODE=1 "$D/blender.sh" -b --factory-startup --python-expr "
 import sys; sys.dont_write_bytecode = True; sys.path.insert(0, r'$D'); import bpy, import_object
 bpy.ops.wm.read_factory_settings(use_empty=True)

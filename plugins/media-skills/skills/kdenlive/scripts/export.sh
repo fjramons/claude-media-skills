@@ -112,7 +112,7 @@ print(w,h,rot,float(Fraction(s.get("avg_frame_rate","25/1") or "25/1") or 25))')
 else
   # --- Project: melt ---
   # Project resolution (to scale messaging/draft and to size subtitles)
-  read -r W H < <(grep -o '<profile[^>]*>' "$src" | head -n 1 | sed -E 's/.*width="([0-9]+)".*height="([0-9]+)".*/\1 \2/; t; s/.*height="([0-9]+)".*width="([0-9]+)".*/\2 \1/')
+  read -r W H < <(grep -o '<profile[^>]*>' "$src" | head -n 1 | sed -E -e 's/.*width="([0-9]+)".*height="([0-9]+)".*/\1 \2/' -e t -e 's/.*height="([0-9]+)".*width="([0-9]+)".*/\2 \1/')
   W=${W:-1920}; H=${H:-1080}
   FPSN=$(grep -o '<profile[^>]*>' "$src" | head -n 1 | grep -o 'frame_rate_num="[0-9]*"' | grep -o '[0-9]*' || echo 25)
   FPSD=$(grep -o '<profile[^>]*>' "$src" | head -n 1 | grep -o 'frame_rate_den="[0-9]*"' | grep -o '[0-9]*' || echo 1)
