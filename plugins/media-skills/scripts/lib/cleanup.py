@@ -23,6 +23,7 @@ STALE = 3600  # a working folder untouched for an hour does not belong to a runn
 DOWNLOADS = {  # id: (skill, what it is, folders or files)
     "demucs": ("audio", "Demucs with PyTorch, to separate voice and music", [CACHE / "demucs"]),
     "rembg": ("image", "rembg with its models, to remove backgrounds", [CACHE / "image" / "rembg"]),
+    "rvm": ("kdenlive", "Robust Video Matting, to remove the background of a video", [CACHE / "rvm"]),
     "deepfilternet": ("audio", "DeepFilterNet, to remove noise from a voice", [DATA / "bin"]),
     "objects": ("blender", "lists of names of the free object libraries", [CACHE / "objects"]),
     "kokoro": ("voiceover", "Kokoro voices (their PyTorch packages, several GB, are in uv's cache and not counted)", [HUB / "models--hexgrad--Kokoro-82M"]),
@@ -69,7 +70,7 @@ def present(i):
 
 def leftovers():
     old = time.time() - STALE
-    return [p for d, name in ((CACHE / "image", "job-*"), (CACHE / "audio", "audio-*")) if d.is_dir()
+    return [p for d, name in ((CACHE / "image", "job-*"), (CACHE / "audio", "audio-*"), (CACHE / "kdenlive", "bg-*")) if d.is_dir()
             for p in d.glob(name) if p.is_dir() and not p.is_symlink() and p.stat().st_mtime < old]
 
 

@@ -7,7 +7,7 @@ installed on your own computer, safely:
 |---|---|---|
 | **inkscape** | Create and edit SVG (logos, titles, thumbnails), trace bitmaps, export PNG/PDF/EPS, live editing in a dedicated window. Runs Inkscape **sandboxed** (no network, one folder) and sanitises third-party SVG. | Inkscape ≥ 1.4 (Flatpak recommended on Linux) |
 | **blender** | Model, light and render with Blender, live through the MCP add-on or headless; unattended overnight renders with retries and post-processing. | Blender ≥ 5.0; optional blender-mcp add-on |
-| **kdenlive** | Analyse and normalise footage, build editable `.kdenlive` projects (cuts, transitions, titles, music, subtitles) and export for YouTube, vertical shorts, archive or messaging. | Kdenlive (26.08 tested) with melt, FFmpeg |
+| **kdenlive** | Analyse and normalise footage, build editable `.kdenlive` projects (cuts, transitions, titles, music, subtitles), remove or replace the background behind a person, and export for YouTube, vertical shorts, archive or messaging. | Kdenlive (26.08 tested) with melt, FFmpeg; `uv` to remove backgrounds without a green screen |
 | **image** | Crop, light, colour, formats and whole folders of photos; background removal, enlarging, object removal, thumbnails and collages, layered PSD, RAW development. Every program runs without network on copies. | GIMP ≥ 3; optional darktable, Upscayl, PhotoCraft; `uv` |
 | **audio** | Remove noise from recordings and videos, split voice and music, set loudness for podcast, streaming or broadcast, put music under a voice. | FFmpeg; `uv` for voice/music separation |
 | **voiceover** | Local text-to-speech (Piper on CPU; Kokoro on GPU on demand) for narration, voice-overs and "read this to me". | `uv`, FFmpeg |
@@ -95,6 +95,7 @@ document, exports, installs or renders keeps the normal permission prompt. See
 | Piper voice | 60–120 MB each | first use of each voice |
 | rembg model for background removal | 179 MB + packages | first cut-out (asked first) |
 | DeepFilterNet | 28–39 MB | first noise cleaning (asked first) |
+| Robust Video Matting | 15 MB (108 MB the large model) + about 50 MB of packages | first video background removed without a green screen (asked first) |
 | Demucs + PyTorch | several GB | first voice/music separation (asked first) |
 | Kokoro + PyTorch | several GB | only if you choose a Kokoro voice (asked first) |
 

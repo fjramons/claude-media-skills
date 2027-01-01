@@ -78,5 +78,25 @@
  {
   "query": "generate a synthetic voice reading this script and save it as mp3",
   "should_trigger": false
+ },
+ {
+  "query": "me he grabado hablando a cámara delante de la pared del salón, quítame el fondo y pon esta foto de la oficina detrás",
+  "should_trigger": true
+ },
+ {
+  "query": "tengo un vídeo con tela verde, déjamelo con transparencia para montarlo encima de otro",
+  "should_trigger": true
+ },
+ {
+  "query": "remove the background from this clip of me talking, I don't have a green screen",
+  "should_trigger": true
+ },
+ {
+  "query": "quítale el fondo a esta foto de carnet y déjala en png",
+  "should_trigger": false
+ },
+ {
+  "query": "quita el ruido de fondo del audio de esta entrevista, se oye un ventilador",
+  "should_trigger": false
  }
 ]

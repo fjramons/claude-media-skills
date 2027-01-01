@@ -6,7 +6,7 @@
   media-cleanup keep ID              # the user wants to keep that download: do not offer it again
   media-cleanup unkeep ID
 
-IDs: leftovers demucs rembg deepfilternet objects kokoro. Shared models and the user's own files are
+IDs: leftovers demucs rembg rvm deepfilternet objects kokoro. Shared models and the user's own files are
 listed but never removed from here. Last line: RESULT_OK {json}.
 """
 import json

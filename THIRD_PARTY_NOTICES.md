@@ -39,6 +39,8 @@ licence before commercial use.
 |---|---|---|
 | Inkscape | GPL-2.0-or-later | inkscape |
 | Kdenlive / MLT | GPL-3.0 / LGPL-2.1 | kdenlive |
+| Robust Video Matting (code and models) | GPL-3.0 | kdenlive |
+| ONNX Runtime / NumPy | MIT / BSD-3-Clause | kdenlive |
 | Blender | GPL-3.0-or-later | blender |
 | GIMP, darktable | GPL-3.0-or-later | image |
 | PhotoCraft | see its repository | image |

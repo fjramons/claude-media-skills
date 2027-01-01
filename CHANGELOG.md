@@ -2,6 +2,22 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.10.0] - unreleased
+
+### kdenlive
+- New `remove_background.py`: cuts a person out of a video, with a green or blue cloth (colour key)
+  or in front of any other background (Robust Video Matting, on the processor). It gives a
+  transparent video for Kdenlive (FFV1) or other editors (ProRes 4444), or puts an image, a video or a
+  colour behind. The sound is kept and the original is never written.
+- `preview` comes first: a few seconds around the sharpest movement, with every setting side by side.
+  How large the model sees the picture decides whether hands near the camera stay or vanish, and no
+  value is best for every clip.
+- Robust Video Matting (GPL-3.0) is downloaded only after asking, with its checksum verified, and
+  `media-cleanup remove rvm` deletes it.
+- Checked with one real recording without a green screen; the green screen, only with generated video.
+- Tests: `kdenlive.bg-*`, evals `kdenlive-green-screen-new-background` and
+  `kdenlive-remove-wall-asks-before-download`, and activation phrases.
+
 ## [0.9.0] - unreleased
 
 ### Shared: the skills leave nothing behind

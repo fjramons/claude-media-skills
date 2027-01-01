@@ -1,6 +1,6 @@
 ---
 name: kdenlive
-description: Use whenever the user wants to edit, cut, join, trim, compress or export videos, make a short or reel, add music, titles or subtitles to a video, or work with a .kdenlive project, even without naming Kdenlive - e.g. "join these phone clips", "make a 1-minute video with the best bits", "make it vertical with subtitles", "compress this video for WhatsApp", "júntame estos clips del móvil", "hazme un vídeo de 1 minuto con lo mejor", "pásalo a vertical con subtítulos", "comprime este vídeo para WhatsApp". Edits with the local Kdenlive from Claude Code - analyzes and normalizes recordings (phone, camera, screen captures, Blender renders), proposes or applies cuts, generates editable .kdenlive projects with crossfades, titles, music, voice-over and subtitles, and exports with melt and the best available encoder (NVENC, VideoToolbox, VAAPI or software) for YouTube, vertical 9:16 social media, archive or messaging, also unattended.
+description: Use whenever the user wants to edit, cut, join, trim, compress or export videos, make a short or reel, add music, titles or subtitles to a video, remove or replace the background of a video (with or without a green screen), or work with a .kdenlive project, even without naming Kdenlive - e.g. "join these phone clips", "make a 1-minute video with the best bits", "make it vertical with subtitles", "compress this video for WhatsApp", "put me on a beach in this video", "júntame estos clips del móvil", "hazme un vídeo de 1 minuto con lo mejor", "pásalo a vertical con subtítulos", "comprime este vídeo para WhatsApp", "quítale el fondo a este vídeo". Edits with the local Kdenlive from Claude Code - analyzes and normalizes recordings (phone, camera, screen captures, Blender renders), proposes or applies cuts, generates editable .kdenlive projects with crossfades, titles, music, voice-over and subtitles, and exports with melt and the best available encoder (NVENC, VideoToolbox, VAAPI or software) for YouTube, vertical 9:16 social media, archive or messaging, also unattended.
 ---
 
 # Video editing with Kdenlive
@@ -37,6 +37,7 @@ Scripts live in `${CLAUDE_SKILL_DIR}/scripts/`. The path may contain spaces: **a
 | `kdenlive_project.py read project.kdenlive` | JSON summary of the timeline (tracks, clips, effects, transitions, subtitles). |
 | `export.sh PROJECT PROFILE OUTPUT [--srt f]` | Exports and verifies: ffprobe and 3 sample frames. Profiles in `references/export-profiles.md`. |
 | `export.sh VIDEO.mp4 PROFILE OUTPUT [--srt f]` | The same for a **single video with no project**: compress, convert or burn in subtitles. Applies constant fps and rotation. |
+| `remove_background.py analyze\|preview\|run FILE …` | Cuts out a person, with a green screen or without one: transparent video, or another background. See `references/remove-background.md`. |
 | `unattended.sh DIR NAME [--optimize F] -- CMD…` | Long jobs detached from the session. See `references/unattended.md`. |
 
 Every script ends with a `RESULT_OK {json}` line; `export.sh` reports the `encoder` it used.
@@ -181,6 +182,21 @@ If a clip with speech sounds noisy, quiet or uneven, offer to fix it with the **
 before assembling: `clean` and `master` write a new file with the same length, so it replaces the
 clip in the montage without moving anything. Do not do it unasked on clips that sound fine.
 
+### Removing or replacing the background
+When the user wants another background behind a person, read `references/remove-background.md` and:
+1. Make a sample: `python3 "$S/remove_background.py" preview FILE -o DIR`. It picks the method: colour
+   key for a green or blue cloth, Robust Video Matting for anything else. Do not use a colour key on
+   a plain wall, however even it looks: it also takes hair, glasses and clothes.
+2. If it stops with exit 3 because of the download, tell the user the size and the licence (GPL-3.0)
+   and ask. Repeat with `--install` only after a yes.
+3. Look at the sheet, show the user the sample **video** with your recommendation and wait: flicker
+   and vanishing hands only show in movement, and the full run is slow and large.
+4. `run FILE -o OUT.mkv --analysis close|standard` gives a transparent video for Kdenlive;
+   `-o OUT.mp4 --background IMAGE|VIDEO|#RRGGBB`, the finished one. The sound stays in sync.
+
+If no version is good, say so and suggest a green cloth. It only works with people; for photos use
+the `image` skill.
+
 ### Voice-over and narration
 If the edit has narration, or the user gives a script, use the **`voiceover`** skill without
 waiting for them to name it:
@@ -244,5 +260,6 @@ Summarize, in the user's language:
 - `references/montage-format.md`: the montage JSON (clips, crossfades, framing, titles, music,
   voice-overs, subtitles, labels) and the structure the generator writes.
 - `references/export-profiles.md`: profiles, encoder table per backend, subtitles, checks.
+- `references/remove-background.md`: methods, sample, outputs, sizes, licence and limits.
 - `references/unattended.md`: when and how to work unattended, the cut proposal table.
 - `assets/reference_26.08.kdenlive`: a project saved by Kdenlive 26.08 itself, to compare with.

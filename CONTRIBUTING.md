@@ -30,7 +30,9 @@ and then propose the improvement (`plugins/media-skills/references/common.md` §
      point `TMPDIR` anywhere else. If every case fails the same way with and without the plugin
      (Δ 0), read the trace (`--keep-temp`) before blaming the skill. The sandbox has no network,
      so cases that need a first download (voiceover's Piper packages, for example) cannot pass
-     there; for those, `selftest` is the check that counts.
+     there; for those, `selftest` is the check that counts. It also blocks Flatpak and programs
+     installed by Homebrew: with ffmpeg and melt only there, the `kdenlive-*` cases that make a
+     video fail before any script of the skill does its work. They need a native ffmpeg and melt.
    - in a manual test with `claude -p` that redirects `XDG_DATA_HOME`, also set
      `FLATPAK_USER_DIR="$HOME/.local/share/flatpak"`. Without it `mcp-launch` cannot find apps
      installed as user Flatpaks (PhotoCraft) and their MCP servers fail to connect. Claude Code

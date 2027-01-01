@@ -4,7 +4,8 @@
 #   generate.sh CASE DEST
 #
 # CASE: kdenlive-join-clips-crossfades-music | kdenlive-vertical-short-with-title |
-#       kdenlive-compress-for-whatsapp | all  (with "all", DEST/<case>/ is used for each case)
+#       kdenlive-compress-for-whatsapp | kdenlive-green-screen-new-background |
+#       kdenlive-remove-wall-asks-before-download | all  (with "all", DEST/<case>/ is used for each case)
 # Needs ffmpeg >= 7 with libx264 and libx265 (the system one, or the Kdenlive one through
 # kmedia.sh when there is no system ffmpeg). Temporary files go to ${TMPDIR:-/tmp}.
 set -euo pipefail
@@ -48,6 +49,24 @@ gen_compress() {  # vertical phone recording, VFR, 1080x1920, 20 s, high bitrate
     -c:v libx264 -b:v 15M -pix_fmt yuv420p -c:a aac -b:a 256k "$1/grabacion.mp4"
 }
 
+# A drawn person who moves and lifts a hand, in front of BACKGROUND (an ffmpeg source), 6 s with sound
+gen_person() {  # BACKGROUND OUT
+  F -f lavfi -i "$1" -f lavfi -i "color=0xc68a6e:s=220x280:r=30" -f lavfi -i "color=0xa01c2e:s=560x260:r=30" \
+    -f lavfi -i "color=0xc68a6e:s=90x180:r=30" -f lavfi -i "sine=f=420:sample_rate=48000" -filter_complex \
+    "[1]format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*lte(pow((X-110)/110,2)+pow((Y-140)/140,2),1)'[h];
+     [0]noise=alls=5:allf=t,format=yuv444p[b];[b][2]overlay=x='360+30*sin(t)':y=460[x];[x][h]overlay=x='530+30*sin(t)':y=200[y];
+     [y][3]overlay=x=960:y='if(lt(t,3),720,360)',format=yuv420p" -t 6 -c:v libx264 -crf 20 -c:a aac "$2"
+}
+
+gen_green() {  # person on an unevenly lit green cloth, and a landscape to put behind
+  gen_person "gradients=s=1280x720:r=30:c0=0x1f9a35:c1=0x35c552:x0=0:y0=0:x1=1280:y1=720:speed=0.00001" "$1/saludo.mp4"
+  F -f lavfi -i "gradients=s=1600x1200:c0=0x3a78c2:c1=0xe8c48a:x0=0:y0=0:x1=0:y1=1200:speed=0.00001" -frames:v 1 "$1/playa.png"
+}
+
+gen_wall() {  # the same person in front of a cream wall lit from one side
+  gen_person "gradients=s=1280x720:r=30:c0=0x59513a:c1=0xb8b096:x0=0:y0=0:x1=1280:y1=0:speed=0.00001" "$1/saludo.mp4"
+}
+
 one() {
   local c=$1 d=$2
   mkdir -p "$d"
@@ -55,12 +74,14 @@ one() {
     kdenlive-join-clips-crossfades-music) gen_join "$d" ;;
     kdenlive-vertical-short-with-title) gen_short "$d" ;;
     kdenlive-compress-for-whatsapp) gen_compress "$d" ;;
+    kdenlive-green-screen-new-background) gen_green "$d" ;;
+    kdenlive-remove-wall-asks-before-download) gen_wall "$d" ;;
     *) fail "unknown case: $c" ;;
   esac
 }
 
 if [[ $case_name == all ]]; then
-  for c in kdenlive-join-clips-crossfades-music kdenlive-vertical-short-with-title kdenlive-compress-for-whatsapp; do
+  for c in kdenlive-join-clips-crossfades-music kdenlive-vertical-short-with-title kdenlive-compress-for-whatsapp kdenlive-green-screen-new-background kdenlive-remove-wall-asks-before-download; do
     one "$c" "$dest/$c"
   done
 else

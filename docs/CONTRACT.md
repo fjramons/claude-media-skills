@@ -101,4 +101,5 @@ plugins/media-skills/
 | `blender/scripts/render_noche.sh`, `postproceso_tras_render.sh`, `bmcp.py` | `render_overnight.sh`, `post_render.sh`, `bmcp.py` | same roles |
 | — | `image/scripts/image_ops.py` | `check \| info \| edit \| batch \| compose \| cutout \| upscale \| erase \| psd \| develop \| sheet \| fonts \| commands`; outputs with `-o`; last line `RESULT_OK {json}` |
 | — | `audio/scripts/audio_ops.py` | `check \| analyze \| clean \| separate \| master \| mix`; last line `RESULT_OK {json}`; `clean` and `master` keep the length and timing |
+| — | `kdenlive/scripts/remove_background.py` | `check \| analyze FILE \| preview FILE -o DIR \| run FILE -o OUT [--background B]`; `.mkv`/`.mov` transparent, `.mp4` with a background; last line `RESULT_OK {json}` |
 | `optimize_video` from the author's dotfiles | `plugins/media-skills/scripts/optimize_video` | `optimize_video INPUT [OUTPUT]`: long-term archive encode (HEVC, quality-based), detected encoder; shared by blender and kdenlive |
