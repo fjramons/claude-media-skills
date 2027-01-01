@@ -15,6 +15,8 @@ Everything else (inklive edit/action/export/open, installs, renders...) gets no 
 from this hook, so Claude Code's normal permission flow applies. A user's deny/ask rules
 always win over this hook.
 """
+from __future__ import annotations  # macOS ships Python 3.9
+
 import json
 import os
 import shlex

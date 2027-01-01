@@ -274,7 +274,8 @@ def cmd_clean(a):
             made = w / "ff.wav"
             nr = {"light": 8, "normal": 12, "full": 20}[a.strength]
             # no tn=1: its automatic tracking left the noise as it was. afftdn delays the sound 1200 samples at 48 kHz; without the trim, lips and voice drift apart
-            ff("-i", w / "in.wav", "-af", f"apad=pad_len=1200,afftdn=nr={nr}:nf={max(-80, min(-20, noise_floor(w / "in.wav")[0] + 4)):.0f},atrim=start_sample=1200,asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", made)
+            nf = max(-80, min(-20, noise_floor(w / "in.wav")[0] + 4))
+            ff("-i", w / "in.wav", "-af", f"apad=pad_len=1200,afftdn=nr={nr}:nf={nf:.0f},atrim=start_sample=1200,asetpts=PTS-STARTPTS", "-c:a", "pcm_s16le", made)
         b_floor, b_voice = noise_floor(w / "in.wav")
         c_floor, c_voice = noise_floor(made)
         if c_voice < b_voice - 12:

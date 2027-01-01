@@ -20,6 +20,13 @@ done
 r=$(MEDIA_FORCE_ENCODER=software "$D/export.sh" "$T/in clip.mp4" messaging "$T/m.mp4" 2>&1 | tail -1)
 fo=$(ffprobe -v error -select_streams v:0 -show_entries stream=field_order -of csv=p=0 "$T/m.mp4" 2>/dev/null)
 [[ $r == RESULT_OK* && ( -z $fo || $fo == progressive ) ]] && echo "PASS kdenlive.messaging-progressive" || echo "FAIL kdenlive.messaging-progressive: $fo"
+# A project, with its size written in both orders (the long side decides the size of the draft)
+for o in 'width="1280" height="720"' 'height="720" width="1280"'; do
+  printf '<mlt><profile %s frame_rate_num="30" frame_rate_den="1" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="16" display_aspect_den="9" colorspace="709"/><producer id="a" in="0" out="29"><property name="resource">%s</property></producer></mlt>\n' "$o" "$T/in clip.mp4" > "$T/project.mlt"
+  r=$("$D/export.sh" "$T/project.mlt" draft "$T/p-${o%%=*}.mp4" 2>&1 | tail -1)
+  s=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$T/p-${o%%=*}.mp4" 2>/dev/null)
+  [[ $r == RESULT_OK* && $s == 640,360* ]] && echo "PASS kdenlive.export-project-${o%%=*}-first" || echo "FAIL kdenlive.export-project-${o%%=*}-first: $s ${r:0:200}"
+done
 r=$("$D/../../../scripts/optimize_video" "$T/in clip.mp4" "$T/arch.mp4" 2>&1 | tail -1)
 [[ $r == *'"encoder": "libx265"'* ]] && echo "PASS kdenlive.optimize-video-software-default" || echo "FAIL kdenlive.optimize-video-software-default: ${r:0:160}"
 

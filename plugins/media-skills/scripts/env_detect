@@ -7,7 +7,7 @@
 #                         # gimp | darktable | photocraft | upscayl
 #
 # Test hooks (used by selftest): ENV_DETECT_APPS_DIRS overrides the macOS app folders,
-# ENV_DETECT_HOME_APPS overrides the Linux AppImage folders. Fake binaries on PATH work too.
+# ENV_DETECT_HOME_APPS the Linux AppImage folders (each one folder; spaces are fine). Fake binaries on PATH work too.
 set -uo pipefail
 export LC_ALL=C
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,13 +26,13 @@ jbool() { if "$@" >/dev/null 2>&1; then printf true; else printf false; fi; }
 OS=$(os_name)
 ARCH=$(uname -m 2>/dev/null || echo unknown)
 
-# --- app catalogue: name|flatpak id|mac bundle id|mac app name|binary names|mac binary rel path
+# --- app catalogue: name|flatpak id|mac bundle ids (space-separated)|mac app name|binary names|mac binary rel path
 app_spec() {
   case $1 in
     inkscape) echo "org.inkscape.Inkscape|org.inkscape.Inkscape|Inkscape|inkscape|Contents/MacOS/inkscape" ;;
     kdenlive) echo "org.kde.kdenlive|org.kde.Kdenlive|kdenlive|kdenlive|Contents/MacOS/kdenlive" ;;
     blender)  echo "org.blender.Blender|org.blenderfoundation.blender|Blender|blender|Contents/MacOS/Blender" ;;
-    gimp)     echo "org.gimp.GIMP|org.gimp.gimp|GIMP|gimp|Contents/MacOS/gimp" ;;
+    gimp)     echo "org.gimp.GIMP|org.gimp.gimp org.gimp.gimp-3.0|GIMP|gimp|Contents/MacOS/gimp" ;;
     darktable) echo "org.darktable.Darktable|org.darktable|darktable|darktable|Contents/MacOS/darktable" ;;
     photocraft) echo "ai.storyteller.photocraft|ai.storyteller.photocraft|PhotoCraft|photocraft|Contents/MacOS/photocraft" ;;
     upscayl)  echo "org.upscayl.Upscayl|org.upscayl.Upscayl|Upscayl|upscayl|Contents/MacOS/Upscayl" ;;
@@ -84,21 +84,25 @@ find_app() {
     done
     [[ -x /snap/bin/$bins && " ${paths[*]-} " != *" /snap/bin/$bins "* ]] && add snap "/snap/bin/$bins" "$(ver_of_bin "/snap/bin/$bins")" "/snap/bin/$bins"
     local d f
-    for d in ${ENV_DETECT_HOME_APPS:-"$HOME/Applications $HOME/.local/bin"}; do
+    local -a dirs=("$HOME/Applications" "$HOME/.local/bin")
+    [[ -n ${ENV_DETECT_HOME_APPS:-} ]] && dirs=("$ENV_DETECT_HOME_APPS")
+    for d in "${dirs[@]}"; do
       for f in "$d"/*; do
         [[ -f $f && -x $f ]] || continue
         case "$(lower "$(basename "$f")")" in "$name"*.appimage) add appimage "$f" "$(basename "$f" | grep -Eo '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)" "$f" ;; esac
       done
     done
   elif [[ $OS == macos ]]; then
-    local app seen=" "
+    local app d id b p seen=" "
+    local -a dirs=(/Applications "$HOME/Applications")
+    [[ -n ${ENV_DETECT_APPS_DIRS:-} ]] && dirs=("$ENV_DETECT_APPS_DIRS")
     if [[ -n $bid ]] && have mdfind && [[ -z ${ENV_DETECT_APPS_DIRS:-} ]]; then
       while IFS= read -r app; do
         [[ -n $app && -d $app && $seen != *" $app "* ]] || continue; seen="$seen$app "
         add macapp "$app" "$(mac_plist_version "$app")" "$app/$relbin"
-      done < <(mdfind "kMDItemCFBundleIdentifier == '$bid'" 2>/dev/null)
+      done < <(for id in $bid; do mdfind "kMDItemCFBundleIdentifier == '$id'" 2>/dev/null; done)
     fi
-    for d in ${ENV_DETECT_APPS_DIRS:-"/Applications $HOME/Applications"}; do
+    for d in "${dirs[@]}"; do
       app="$d/$mname.app"
       [[ -n $mname && -d $app && $seen != *" $app "* ]] || continue; seen="$seen$app "
       add macapp "$app" "$(mac_plist_version "$app")" "$app/$relbin"
@@ -111,7 +115,7 @@ find_app() {
 
   local n=${#kinds[@]} best=-1 i
   for ((i = 0; i < n; i++)); do
-    if (( best < 0 )) || version_ge "${vers[i]}" "${vers[best]}" && [[ ${vers[i]} != "${vers[best]}" ]]; then best=$i; fi
+    if (( best < 0 )) || { version_ge "${vers[i]}" "${vers[best]}" && [[ ${vers[i]} != "${vers[best]}" ]]; }; then best=$i; fi
   done
   printf '{"found": %s' "$( ((n > 0)) && echo true || echo false)"
   if ((n > 0)); then
@@ -183,7 +187,7 @@ if [[ $# -gt 0 ]]; then
   find_app "$1"; echo; exit 0
 fi
 
-printf '{"os": %s, "arch": %s, "supported": true, "macos_experimental": %s,\n' "$(json_str "$OS")" "$(json_str "$ARCH")" "$( [[ $OS == macos ]] && echo true || echo false)"
+printf '{"os": %s, "arch": %s, "supported": true, "macos_experimental": %s,\n' "$(json_str "$OS")" "$(json_str "$ARCH")" "$( [[ $OS == macos && $ARCH != arm64 ]] && echo true || echo false)"
 printf ' "apps": {"inkscape": %s,\n  "kdenlive": %s,\n  "blender": %s,\n  "melt": %s},\n' "$(find_app inkscape)" "$(find_app kdenlive)" "$(find_app blender)" "$(find_app melt)"
 printf ' "gpu": %s,\n' "$(gpu_json)"
 printf ' "tools": %s,\n' "$(tools_json)"

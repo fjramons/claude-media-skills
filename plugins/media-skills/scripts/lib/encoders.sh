@@ -174,7 +174,7 @@ enc_melt_video() {
     nvenc:archive-av1) printf '%s\n' vcodec=av1_nvenc preset=p6 rc=vbr cq=28 vb=0 g=120 forced-idr=1 pix_fmt=p010le ;;
     nvenc:messaging)   printf '%s\n' vcodec=h264_nvenc preset=p6 rc=vbr vb=2M maxrate=3M bufsize=6M g=60 forced-idr=1 profile=high pix_fmt=yuv420p ;;
     nvenc:draft)       printf '%s\n' vcodec=h264_nvenc preset=p2 rc=vbr cq=28 vb=0 g=50 forced-idr=1 pix_fmt=yuv420p ;;
-    # --- VideoToolbox (unverified: qscale maps to -q:v)
+    # --- VideoToolbox (qscale maps to -q:v)
     videotoolbox:youtube)   printf '%s\n' vcodec=h264_videotoolbox qscale=65 g=60 profile=high pix_fmt=yuv420p ;;
     videotoolbox:archive)   printf '%s\n' vcodec=hevc_videotoolbox qscale=60 g=120 profile=main10 pix_fmt=p010le vtag=hvc1 ;;
     videotoolbox:messaging) printf '%s\n' vcodec=h264_videotoolbox vb=2M maxrate=3M bufsize=6M g=60 profile=high pix_fmt=yuv420p ;;
