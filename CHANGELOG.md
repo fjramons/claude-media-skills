@@ -2,6 +2,13 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.10.1] - unreleased
+
+### Shared
+- `selftest` deletes its temporary folder and stops its programs also when it is interrupted (Ctrl-C,
+  `kill`, closed terminal). Before, it cleaned only when it reached the end.
+- Tests: new section `stop` (`stop.INT`, `stop.TERM` and `stop.HUP-leaves-nothing`).
+
 ## [0.10.0] - unreleased
 
 ### kdenlive

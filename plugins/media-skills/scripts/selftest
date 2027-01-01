@@ -3,7 +3,7 @@
 # never installs anything, never touches the user's config (XDG_CONFIG_HOME is redirected).
 #
 #   selftest            # all sections
-#   selftest SECTION…   # core config hook envdetect inkscape kdenlive voiceover transcribe blender image audio mcp
+#   selftest SECTION…   # core stop config hook envdetect inkscape kdenlive voiceover transcribe blender image audio mcp
 #
 # Prints "PASS name" / "FAIL name: detail" / "SKIP name: reason" and a summary; exit 1 on any FAIL.
 set -uo pipefail
@@ -13,6 +13,16 @@ SK="$PLUGIN/skills"
 . "$HERE/lib/portable.sh"
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/media-selftest.XXXXXX")
+# Also when it is interrupted (Ctrl-C, kill, closed terminal): first stop what is still running, or a
+# skill's tests would go on and write in the folder again.
+stop_tree() { local kids k; kids=$(pgrep -P "$1" 2>/dev/null); kill "$1" 2>/dev/null; for k in $kids; do stop_tree "$k"; done; }
+cleanup() {
+  local k; for k in $(pgrep -P $$ 2>/dev/null); do stop_tree "$k"; done
+  wait 2>/dev/null
+  [[ $TMP == "${TMPDIR:-/tmp}"/media-selftest.* ]] || return 0
+  chmod -R u+w "$TMP" 2>/dev/null; rm -rf -- "${TMP:?}" 2>/dev/null || { sleep 1; rm -rf -- "${TMP:?}"; }
+}
+trap cleanup EXIT
 export XDG_CONFIG_HOME="$TMP/config"
 unset MEDIA_SKILLS_CONFIG
 pass=0 fail=0 skip=0
@@ -44,6 +54,36 @@ if sec core; then
   else
     sk "privacy.scan-root" "tests/privacy_scan.sh only exists in the repository"
   fi
+fi
+
+# ------------------------------------------------------------------ stopped halfway (runs itself with one skill)
+if sec stop; then
+  for sig in INT TERM HUP; do
+    mkdir -p "$TMP/stop-$sig"
+    r=$(TMPDIR="$TMP/stop-$sig" python3 - "$HERE/selftest" "$sig" <<'PY'
+import glob, os, signal, subprocess, sys, time
+d, sig = os.environ["TMPDIR"], getattr(signal, "SIG" + sys.argv[2])
+p = subprocess.Popen([sys.argv[1], "kdenlive"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+end = time.time() + 30
+while not glob.glob(d + "/media-selftest.*/kdenlive-selftest.*") and p.poll() is None and time.time() < end:
+    time.sleep(0.02)
+time.sleep(0.5)
+if p.poll() is not None:
+    sys.exit("it ended before it could be stopped")
+# Ctrl-C and a closed terminal reach every process; kill, only the main one
+(os.killpg if sys.argv[2] != "TERM" else os.kill)(p.pid, sig)
+try:
+    p.wait(30)
+except subprocess.TimeoutExpired:
+    os.killpg(p.pid, signal.SIGKILL); sys.exit("still running after 30 s")
+time.sleep(1)
+left = os.listdir(d)
+alive = subprocess.run(["pgrep", "-f", d], capture_output=True, text=True).stdout.split()
+print("clean" if not left and not alive else f"left={left} alive={alive}")
+PY
+    2>&1)
+    [[ $r == clean ]] && ok "stop.$sig-leaves-nothing" || ko "stop.$sig-leaves-nothing" "$r"
+  done
 fi
 
 # ------------------------------------------------------------------ config
@@ -241,5 +281,4 @@ for s in kdenlive voiceover transcribe blender image audio; do
 done
 
 echo "---- $pass passed, $fail failed, $skip skipped"
-[[ $TMP == "${TMPDIR:-/tmp}"/media-selftest.* ]] && rm -rf -- "${TMP:?}"
 [[ $fail -eq 0 ]]
