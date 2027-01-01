@@ -26,6 +26,7 @@ DOWNLOADS = {  # id: (skill, what it is, folders or files)
     "rvm": ("kdenlive", "Robust Video Matting, to remove the background of a video", [CACHE / "rvm"]),
     "deepfilternet": ("audio", "DeepFilterNet, to remove noise from a voice", [DATA / "bin"]),
     "objects": ("blender", "lists of names of the free object libraries", [CACHE / "objects"]),
+    "drama": ("voiceover", "Drama 3 with its model (saved reference voices are kept)", [CACHE / "drama3"]),
     "kokoro": ("voiceover", "Kokoro voices (their PyTorch packages, several GB, are in uv's cache and not counted)", [HUB / "models--hexgrad--Kokoro-82M"]),
 }
 
