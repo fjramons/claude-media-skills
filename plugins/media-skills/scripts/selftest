@@ -12,14 +12,14 @@ PLUGIN="$(cd "$HERE/.." && pwd)"
 SK="$PLUGIN/skills"
 . "$HERE/lib/portable.sh"
 
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/media-selftest.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/media-selftest.XXXXXX"); TMP=$(cd -P "$TMP" && pwd -P)  # real path: on macOS /var is a link
 # Also when it is interrupted (Ctrl-C, kill, closed terminal): first stop what is still running, or a
 # skill's tests would go on and write in the folder again.
 stop_tree() { local kids k; kids=$(pgrep -P "$1" 2>/dev/null); kill "$1" 2>/dev/null; for k in $kids; do stop_tree "$k"; done; }
 cleanup() {
   local k; for k in $(pgrep -P $$ 2>/dev/null); do stop_tree "$k"; done
   wait 2>/dev/null
-  [[ $TMP == "${TMPDIR:-/tmp}"/media-selftest.* ]] || return 0
+  [[ $TMP == /*/media-selftest.* ]] || return 0
   chmod -R u+w "$TMP" 2>/dev/null; rm -rf -- "${TMP:?}" 2>/dev/null || { sleep 1; rm -rf -- "${TMP:?}"; }
 }
 trap cleanup EXIT
@@ -164,6 +164,7 @@ if sec envdetect; then
   for t in bash sh cat sed awk grep head tail tr cut uname dirname basename seq sort mktemp printf python3 stat; do
     p=$(command -v "$t") && ln -sf "$p" "$FB/$t"
   done
+  rm -f "$FB/uname"; printf '#!/bin/sh\n[ "$1" = "-m" ] && echo x86_64 || echo Linux\n' > "$FB/uname"; chmod +x "$FB/uname"  # also when run on a Mac
   # Linux with nothing installed
   out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/none" "$HERE/env_detect")
   printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert not d["apps"]["inkscape"]["found"] and d["gpu"]["best"] in ("cpu","vaapi")' 2>/dev/null \
@@ -176,13 +177,42 @@ if sec envdetect; then
     && ok "envdetect.newest-wins" || ko "envdetect.newest-wins" "$out"
   # Fake macOS with an Inkscape.app
   rm -f "$FB/uname"; printf '#!/bin/sh\n[ "$1" = "-m" ] && echo arm64 || echo Darwin\n' > "$FB/uname"; chmod +x "$FB/uname"; rm -f "$FB/inkscape"
-  A="$TMP/Applications/Inkscape.app/Contents"; mkdir -p "$A/MacOS"
+  A="$TMP/My Applications/Inkscape.app/Contents"; mkdir -p "$A/MacOS"
   printf '<plist><dict><key>CFBundleShortVersionString</key>\n<string>1.4.2</string></dict></plist>\n' > "$A/Info.plist"
-  out=$(PATH="$FB" ENV_DETECT_APPS_DIRS="$TMP/Applications" "$HERE/env_detect")
-  printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);i=d["apps"]["inkscape"];assert d["os"]=="macos" and d["macos_experimental"] and i["kind"]=="macapp" and i["version"]=="1.4.2" and d["gpu"]["best"]=="apple"' 2>/dev/null \
+  out=$(PATH="$FB" ENV_DETECT_APPS_DIRS="$TMP/My Applications" "$HERE/env_detect")
+  printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);i=d["apps"]["inkscape"];assert d["os"]=="macos" and not d["macos_experimental"] and i["kind"]=="macapp" and i["version"]=="1.4.2" and d["gpu"]["best"]=="apple"' 2>/dev/null \
     && ok "envdetect.fake-macos" || ko "envdetect.fake-macos" "$out"
   rm -f "$FB/uname"; printf '#!/bin/sh\necho MINGW64_NT\n' > "$FB/uname"; chmod +x "$FB/uname"
   PATH="$FB" "$HERE/env_detect" >/dev/null 2>&1; [[ $? -eq 3 ]] && ok "envdetect.unsupported-os" || ko "envdetect.unsupported-os" "exit code"
+fi
+
+# ------------------------------------------------------------------ old interpreters (macOS: bash 3.2, Python 3.9)
+if sec core; then
+  r=$("$BASH" -c 'set -euo pipefail; . "$1"; abspath /; abspath /../' _ "$HERE/lib/portable.sh" 2>&1)
+  [[ $r == $'/\n/' ]] && ok "core.abspath-root" || ko "core.abspath-root" "$r"
+  # Scripts started with the system's python3 (uv scripts bring their own, but must still parse from 3.10 on)
+  python3 - "$HERE" "$SK" "$HERE/../hooks" > "$TMP/old-python" 2>&1 <<'PY'
+import ast, pathlib, re, sys
+bad = []
+for root in sys.argv[1:]:
+    for f in pathlib.Path(root).rglob("*"):
+        if not f.is_file() or f.suffix not in ("", ".py") or "node_modules" in f.parts: continue
+        try: s = f.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError): continue
+        if f.suffix != ".py" and "python3" not in s.split("\n", 1)[0]: continue
+        uv = "# /// script" in s
+        try: t = ast.parse(s, feature_version=(3, 10) if uv else (3, 9))
+        except SyntaxError as e: bad.append(f"{f.name}:{e.lineno} {e.msg}"); continue
+        # `X | None` in an annotation fails when it is evaluated by Python 3.9
+        ann = [n for n in ast.walk(t) if isinstance(n, ast.FunctionDef) for n in [n.returns, *[a.annotation for a in n.args.args]] if n is not None]
+        if not uv and "from __future__ import annotations" not in s and any(isinstance(x, ast.BinOp) for a in ann for x in ast.walk(a)): bad.append(f"{f.name}: needs 'from __future__ import annotations'")
+        # Before 3.12 an f-string could not reuse its own quotes inside {}
+        for n, line in enumerate(s.split("\n"), 1):
+            if re.search(r"""(?<![\w"])f"(?:[^"{\\]|\{\{|\{[^}"]*\})*\{[^}"'\\]*"[^"\\]*"[^}"'\\]*\}""", line): bad.append(f"{f.name}:{n} quotes inside an f-string")
+print("; ".join(bad) or "clean")
+PY
+  r=$(cat "$TMP/old-python")
+  [[ $r == clean ]] && ok "core.old-python" || ko "core.old-python" "$r"
 fi
 
 # ------------------------------------------------------------------ inkscape
@@ -193,6 +223,21 @@ if sec inkscape; then
     INKSCAPE_WORK="$W" "$INK" headless "$W/t.svg" --export-type=png --export-filename="$W/t.png" >/dev/null 2>&1 \
       && [[ -s $W/t.png ]] && ok "inkscape.headless-export-path-with-spaces" || ko "inkscape.headless-export-path-with-spaces" "no PNG"
     r=$(INKSCAPE_WORK="$W" "$INK" probe 2>&1); [[ $r == *PROBE_OK* ]] && ok "inkscape.sandbox-probe" || ko "inkscape.sandbox-probe" "$r"
+    if [[ $(uname -s) == Darwin ]]; then  # what the macOS profile must also stop
+      cat > "$W/escape.py" <<'PY'
+import os, subprocess
+def run(*c): subprocess.run(c, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+tries = {"write-tmp": lambda: open("/tmp/media-skills-escape", "w"), "other-app": lambda: run("/Applications/Inkscape.app/../Safari.app/Contents/MacOS/Safari", "--version"),
+         "open": lambda: run("/usr/bin/open", "-g", "-a", "TextEdit"), "apple-event": lambda: run("/usr/bin/osascript", "-e", 'tell application "Finder" to get name of startup disk'),
+         "keychain": lambda: run("/usr/bin/security", "dump-keychain")}
+out = []
+for n, f in tries.items():
+    try: f(); out.append(n)
+    except Exception: pass
+print("SEALED" if not out else "ESCAPED " + " ".join(out))
+PY
+      r=$(INKSCAPE_WORK="$W" "$INK" py "$W/escape.py" 2>&1); [[ $r == *SEALED* ]] && ok "inkscape.macos-sealed" || ko "inkscape.macos-sealed" "$r"
+    fi
     # Canary: an SVG referencing a local HTTP server must not cause any request on export.
     LOG="$TMP/http.log"
     python3 -I -c 'import http.server,sys,socketserver
@@ -258,12 +303,18 @@ if sec mcp; then
   for t in bash sh cat sed awk grep head tail tr cut uname dirname basename seq sort mktemp python3 stat; do
     p=$(command -v "$t") && ln -sf "$p" "$FB/$t"
   done
-  ml() { env PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/none" MEDIA_IMAGE_WORK_DIR="$TMP/work" CLAUDE_PROJECT_DIR="$1" python3 -I "$HERE/mcp-launch" photocraft --print 2>&1; }
+  ml() { env PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/none" ENV_DETECT_APPS_DIRS="$TMP/mcpapps" MEDIA_IMAGE_WORK_DIR="$TMP/work" CLAUDE_PROJECT_DIR="$1" python3 -I "$HERE/mcp-launch" photocraft --print 2>&1; }
   ml "$TMP/project" >/dev/null; [[ $? -eq 5 ]] && ok "mcp.not-installed" || ko "mcp.not-installed" "expected exit 5"
   printf '#!/bin/sh\necho "PhotoCraft 0.25.0"\n' > "$FB/photocraft"; cp "$FB/photocraft" "$FB/photocraft-cli"; chmod +x "$FB/photocraft" "$FB/photocraft-cli"
   out=$(ml "$TMP/project")
   [[ $out == *"--headless"* && $out == *"read-root\", \"$TMP/project\""* && $out == *"write-root\", \"$TMP/work\"]"* ]] \
     && ok "mcp.roots" || ko "mcp.roots" "$out"
+  if [[ $(uname -s) == Darwin ]]; then  # inside an application, the CLI is in Contents/MacOS, not next to the .app
+    rm "$FB/photocraft" "$FB/photocraft-cli"; A="$TMP/mcpapps/PhotoCraft.app/Contents"; mkdir -p "$A/MacOS"
+    printf '<plist><dict><key>CFBundleShortVersionString</key>\n<string>0.25.0</string></dict></plist>\n' > "$A/Info.plist"
+    printf '#!/bin/sh\n' > "$A/MacOS/photocraft-cli"; cp "$A/MacOS/photocraft-cli" "$A/MacOS/photocraft"; chmod +x "$A"/MacOS/*
+    out2=$(ml "$TMP/project"); [[ $out2 == *"Contents/MacOS/photocraft-cli\""* ]] && ok "mcp.mac-application" || ko "mcp.mac-application" "$out2"
+  fi
   out=$(ml "$HOME"); [[ $out == *"too wide"* && $out != *"read-root\", \"$HOME\""* ]] && ok "mcp.home-not-shared" || ko "mcp.home-not-shared" "$out"
 fi
 

@@ -2,6 +2,40 @@
 
 All notable changes to `media-skills`. Versions follow [semver](https://semver.org).
 
+## [0.11.0] - unreleased
+
+macOS: the skills now work on a Mac without local changes. Tested on Apple Silicon with macOS 27.
+
+### Shared
+- `env_detect` finds the applications in `/Applications` and `~/Applications`, also in folders with
+  spaces. The same mistake hid AppImages on Linux. GIMP is found under its current identifier too.
+- Fixes for the bash 3.2 and the Python 3.9 that macOS brings: `abspath /` (used to refuse folders that
+  are too wide), the permission hook and `media-config`.
+- New `scripts/lib/macos.sb`, one `sandbox-exec` profile for Inkscape and the image programs: no network,
+  none of the user's folders, no other applications, clipboard or keychain.
+- `mcp-launch` finds `photocraft-cli` inside the macOS application.
+- Tests: `core.abspath-root`, `core.old-python`, `mcp.mac-application`; the Linux detection tests also run on a Mac.
+
+### image
+- Every program runs in the sandbox on macOS; before, the skill always stopped with exit 4. `upscale`
+  works with the Upscayl application, and `check` says when a program lacks its command-line tool.
+- The default bold font on macOS is one that every Mac has.
+
+### inkscape
+- The macOS sandbox is tested and no longer asks for `unverified-sandbox`. Python scripts use a small
+  environment prepared with `uv`: macOS does not let Inkscape's own Python run outside Inkscape.
+
+### kdenlive
+- Exporting a project works on macOS (`export.sh` used a `sed` form that only GNU accepts). VideoToolbox
+  checked in every profile. Tests: `kdenlive.export-project-*`.
+
+### voiceover
+- Drama 3 on demand on Apple Silicon: `--install-drama` downloads it with pinned checksums, and
+  `media-cleanup remove drama` frees the space. Nothing changes on Linux.
+
+### audio
+- `audio_ops.py` can be read by Python versions before 3.12 again, on Linux too.
+
 ## [0.10.1] - unreleased
 
 ### Shared

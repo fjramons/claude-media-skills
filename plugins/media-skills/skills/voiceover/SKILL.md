@@ -63,7 +63,7 @@ fetched by `uv` on first run. Record the outcome with
 | Piper | CPU, any machine | CPU, any machine |
 | Kokoro device | `cuda` with an NVIDIA GPU, else `cpu` | `mps` on Apple Silicon, else `cpu` |
 | Kokoro download | **~5.6 GB** on x86_64 (PyTorch with CUDA libraries, even without NVIDIA) | ~1-2 GB (estimate) |
-| Drama 3 | user-installed (audio.cpp build + 16-23 GB model), see "Drama 3"; NVIDIA GPU with ≥ 8 GB recommended | not tested |
+| Drama 3 | user-installed (audio.cpp build + 16-23 GB model), see "Drama 3"; NVIDIA GPU with ≥ 8 GB recommended | Apple Silicon with 32 GB: on demand with `--install-drama` (17 GB). Not tested with less memory |
 
 ## Voices
 
@@ -119,12 +119,18 @@ in `references/voices.md`.
 ## Drama 3: expressive and cloned voices (optional)
 Fish Audio Drama 3 sounds much more natural than Piper, follows emotion tags and can speak with a
 cloned voice. It is **slow** (about 1.5-2x real time on an 8 GB laptop GPU, plus model load) and
-the user installs it once; this skill never downloads it.
+on Linux the user installs it once; this skill does not download it there.
 
 - **Not set up?** `--check` prints `drama: not configured`, and using a `drama:` voice stops with
   exit 3. Offer it only when the user wants more expressive narration or a cloned voice, tell them
   the cost (build + 16-23 GB) and, on a yes, follow `references/drama3.md` (install, then
   `media-config set VOICEOVER_DRAMA_CLI …` / `VOICEOVER_DRAMA_MODEL …`).
+- **On a Mac with Apple Silicon** it is downloaded on demand: without it the script stops with exit 3
+  and says the size (17 GB). Ask, and on a yes run `voiceover.py --install-drama` in the background
+  (an interrupted download continues when repeated). Results then carry `cleanup`: **at the end of the
+  session ask whether to free the space** and run `media-cleanup remove drama` or `keep drama`. The
+  saved voices are never deleted. It takes about 3x real time plus half a minute to load, and about
+  19 GB of memory: suggest closing heavy applications first.
 - **Voices are saved references.** Each sentence is generated separately, so without a reference
   the voice may change between sentences. A saved voice is a 3-30 s clean clip plus its exact
   transcript, stored in the user's config folder:

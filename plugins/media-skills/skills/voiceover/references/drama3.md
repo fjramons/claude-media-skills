@@ -3,8 +3,27 @@
 Fish Audio Drama 3 (MoE, 35B parameters, 3B active) runs locally through the community
 `fish_drama3` port in [audio.cpp](https://github.com/0xShug0/audio.cpp) with GGUF packages from
 [Jmica/Drama-3-GGUF](https://huggingface.co/Jmica/Drama-3-GGUF). The voiceover script only calls
-an installed `audiocpp_cli`; it never downloads or builds anything. `${CLAUDE_PLUGIN_ROOT}` below
+an installed `audiocpp_cli`; on Linux it never downloads or builds anything. `${CLAUDE_PLUGIN_ROOT}` below
 means the plugin folder shown in SKILL.md (the shell does not define it).
+
+## Mac with Apple Silicon: on demand
+
+```bash
+uv run "$V" --install-drama            # after the user's yes: 17 GB, resumes if interrupted
+"${CLAUDE_PLUGIN_ROOT}/scripts/media-cleanup" remove drama   # frees it; saved voices stay
+```
+
+It downloads audio.cpp's published Metal build (v0.9.9) and the Q2_K package, both pinned by
+SHA-256, to `~/.cache/claude-media-skills/drama3`. Nothing has to be configured:
+`VOICEOVER_DRAMA_BACKEND` is `metal` and `VOICEOVER_DRAMA_CPU_LAYERS` is `0` by default there, since
+the processor and the GPU share one memory. Paths set by the user in `config.env` win, and that
+installation is never deleted.
+
+Measured on an M4 with 32 GB, Spanish: loading about 30 s, then about 2.8 s per second of audio; 19 GB
+of memory at the peak (close heavy applications). Transcribing the result gave 1 wrong word in 20.
+Macs with 24 GB or less, and Intel Macs, were not tested. The rest of this page is for Linux.
+
+## Linux
 
 Ask the user before starting: it takes a CUDA build (~10 min) and a 16-23 GB download. Keep both
 in a folder of the user's choice for large AI models, not in `MEDIA_SCRATCH_DIR`.
@@ -57,8 +76,8 @@ MC="${CLAUDE_PLUGIN_ROOT}/scripts/media-config"
 |---|---|---|
 | `VOICEOVER_DRAMA_CLI` | *(none)* | `audiocpp_cli` with the `fish_drama3` model built in |
 | `VOICEOVER_DRAMA_MODEL` | *(none)* | the `.gguf` package |
-| `VOICEOVER_DRAMA_CPU_LAYERS` | `40` | MoE expert layers kept in system RAM (0-40); fewer = faster, more VRAM |
-| `VOICEOVER_DRAMA_BACKEND` | `cuda` | `cpu` works but is far slower |
+| `VOICEOVER_DRAMA_CPU_LAYERS` | `40` (Mac: `0`) | MoE expert layers kept in system RAM (0-40); fewer = faster, more VRAM |
+| `VOICEOVER_DRAMA_BACKEND` | `cuda` (Mac: `metal`) | `cpu` works but is far slower |
 | `VOICEOVER_DRAMA_THREADS` | CPU threads - 2 | CPU workers for the offloaded experts |
 
 Then `voiceover.py --check` must print `drama: configured`, and a short sample with
