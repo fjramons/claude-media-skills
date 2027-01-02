@@ -115,6 +115,9 @@ find_app() {
 
   local n=${#kinds[@]} best=-1 i
   for ((i = 0; i < n; i++)); do
+    # The newest wins, but an AppImage is the last resort: the skills cannot use one fully
+    # (no command-line tools, no live mode), so it must not replace an installation that works.
+    (( best >= 0 )) && [[ ${kinds[i]} == appimage && ${kinds[best]} != appimage ]] && continue
     if (( best < 0 )) || { version_ge "${vers[i]}" "${vers[best]}" && [[ ${vers[i]} != "${vers[best]}" ]]; }; then best=$i; fi
   done
   printf '{"found": %s' "$( ((n > 0)) && echo true || echo false)"

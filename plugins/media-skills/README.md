@@ -7,8 +7,8 @@ exports for YouTube, shorts, archive and messaging), **image** (photos: tone, fo
 cut-outs, thumbnails, PSD and RAW development), **audio** (noise, separation, loudness, mixing), **voiceover** (local text-to-speech with Piper
 and Kokoro) and **transcribe** (local faster-whisper transcription with subtitles).
 
-Linux is supported; macOS is experimental. On first use each skill checks your system and guides
-the setup without installing anything unasked. Full documentation, requirements and configuration:
+Linux and macOS on Apple Silicon are supported; Intel Macs are not tested. On first use each skill
+checks your system and guides the setup without installing anything unasked. Full documentation, requirements and configuration:
 see the repository README (`../../README.md`).
 
 Install:

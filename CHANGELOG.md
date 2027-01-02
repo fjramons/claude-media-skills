@@ -14,7 +14,12 @@ macOS: the skills now work on a Mac without local changes. Tested on Apple Silic
 - New `scripts/lib/macos.sb`, one `sandbox-exec` profile for Inkscape and the image programs: no network,
   none of the user's folders, no other applications, clipboard or keychain.
 - `mcp-launch` finds `photocraft-cli` inside the macOS application.
-- Tests: `core.abspath-root`, `core.old-python`, `mcp.mac-application`; the Linux detection tests also run on a Mac.
+- On Linux an AppImage is used only when the program is not installed in another way: a newer one no longer
+  takes the place of a Flatpak, which left Inkscape, GIMP and Kdenlive unusable from the skills.
+- With several installations of a program, `ink.sh` and `kmedia.sh` read the chosen one, not the last of the
+  list. On a Mac, a `kdenlive` on PATH hid the `melt` of the application.
+- macOS on Apple Silicon is no longer described as experimental; Intel Macs are still not tested.
+- Tests: `core.abspath-root`, `core.old-python`, `mcp.mac-application`, `envdetect.appimage-*`, `*.reads-chosen-install`; the Linux detection tests also run on a Mac.
 
 ### image
 - Every program runs in the sandbox on macOS; before, the skill always stopped with exit 4. `upscale`

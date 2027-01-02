@@ -169,12 +169,23 @@ if sec envdetect; then
   out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/none" "$HERE/env_detect")
   printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert not d["apps"]["inkscape"]["found"] and d["gpu"]["best"] in ("cpu","vaapi")' 2>/dev/null \
     && ok "envdetect.bare-linux" || ko "envdetect.bare-linux" "$out"
-  # Linux with a fake native inkscape and an AppImage; newest must win
+  # Linux with a fake native inkscape and a newer AppImage: the AppImage is the last resort
   printf '#!/bin/sh\necho "Inkscape 1.3.2 (abc)"\n' > "$FB/inkscape"; chmod +x "$FB/inkscape"
   mkdir -p "$TMP/apps"; printf '#!/bin/sh\necho "Inkscape 1.4.2"\n' > "$TMP/apps/Inkscape-1.4.2-x86_64.AppImage"; chmod +x "$TMP/apps/Inkscape-1.4.2-x86_64.AppImage"
   out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/apps" "$HERE/env_detect" inkscape)
-  printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["kind"]=="appimage" and d["version"]=="1.4.2" and len(d["installs"])==2' 2>/dev/null \
-    && ok "envdetect.newest-wins" || ko "envdetect.newest-wins" "$out"
+  printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["kind"]=="native" and d["version"]=="1.3.2" and len(d["installs"])==2' 2>/dev/null \
+    && ok "envdetect.appimage-last-resort" || ko "envdetect.appimage-last-resort" "$out"
+  # A fake Flatpak 1.4.0: it wins over the older native one, and the scripts use it although the list ends with the AppImage
+  printf '#!/bin/sh\necho "Version: 1.4.0"\n' > "$FB/flatpak"; chmod +x "$FB/flatpak"
+  for t in env mkdir; do p=$(command -v "$t") && ln -sf "$p" "$FB/$t"; done
+  out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/apps" "$HERE/env_detect" inkscape)
+  [[ $out == '{"found": true, "kind": "flatpak"'* ]] && ok "envdetect.newest-wins" || ko "envdetect.newest-wins" "$out"
+  mkdir -p "$TMP/inkwork"
+  out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/apps" XDG_DATA_HOME="$TMP/inkdata" INKSCAPE_WORK="$TMP/inkwork" "$SK/inkscape/scripts/ink.sh" check 2>&1)
+  [[ $out == *"inkscape: 1.4.0 (flatpak)"* && $out == *"sandbox: flatpak"* ]] && ok "inkscape.reads-chosen-install" || ko "inkscape.reads-chosen-install" "$out"
+  rm -f "$FB/flatpak" "$FB/inkscape"
+  out=$(PATH="$FB" ENV_DETECT_HOME_APPS="$TMP/apps" "$HERE/env_detect" inkscape)
+  [[ $out == '{"found": true, "kind": "appimage"'* ]] && ok "envdetect.appimage-alone" || ko "envdetect.appimage-alone" "$out"
   # Fake macOS with an Inkscape.app
   rm -f "$FB/uname"; printf '#!/bin/sh\n[ "$1" = "-m" ] && echo arm64 || echo Darwin\n' > "$FB/uname"; chmod +x "$FB/uname"; rm -f "$FB/inkscape"
   A="$TMP/My Applications/Inkscape.app/Contents"; mkdir -p "$A/MacOS"
@@ -182,6 +193,13 @@ if sec envdetect; then
   out=$(PATH="$FB" ENV_DETECT_APPS_DIRS="$TMP/My Applications" "$HERE/env_detect")
   printf '%s' "$out" | python3 -c 'import json,sys;d=json.load(sys.stdin);i=d["apps"]["inkscape"];assert d["os"]=="macos" and not d["macos_experimental"] and i["kind"]=="macapp" and i["version"]=="1.4.2" and d["gpu"]["best"]=="apple"' 2>/dev/null \
     && ok "envdetect.fake-macos" || ko "envdetect.fake-macos" "$out"
+  # Kdenlive.app plus an older kdenlive on PATH: melt must come from the application
+  A="$TMP/My Applications/kdenlive.app/Contents"; mkdir -p "$A/MacOS"
+  printf '<plist><dict><key>CFBundleShortVersionString</key>\n<string>26.12.0</string></dict></plist>\n' > "$A/Info.plist"
+  printf '#!/bin/sh\necho MELT-OF-THE-APP\n' > "$A/MacOS/melt"; printf '#!/bin/sh\necho "kdenlive 24.1.0"\n' > "$FB/kdenlive"; chmod +x "$A/MacOS/melt" "$FB/kdenlive"
+  out=$(PATH="$FB" ENV_DETECT_APPS_DIRS="$TMP/My Applications" "$SK/kdenlive/scripts/kmedia.sh" melt 2>&1)
+  [[ $out == *MELT-OF-THE-APP* ]] && ok "kdenlive.reads-chosen-install" || ko "kdenlive.reads-chosen-install" "$out"
+  rm -f "$FB/kdenlive"
   rm -f "$FB/uname"; printf '#!/bin/sh\necho MINGW64_NT\n' > "$FB/uname"; chmod +x "$FB/uname"
   PATH="$FB" "$HERE/env_detect" >/dev/null 2>&1; [[ $? -eq 3 ]] && ok "envdetect.unsupported-os" || ko "envdetect.unsupported-os" "exit code"
 fi

@@ -48,8 +48,9 @@ pick_backend() {
   local forced; forced=$(cfg INKSCAPE_BACKEND)
   local info kind run
   info=$("$PLUGIN_DIR/scripts/env_detect" inkscape 2>/dev/null || echo '{"found": false}')
-  kind=$(printf '%s' "$info" | sed -n 's/.*"kind": "\([^"]*\)".*/\1/p' | head -n 1)
-  run=$(printf '%s' "$info" | sed -n 's/.*"run": "\([^"]*\)".*/\1/p' | head -n 1)
+  # ^{[^[]* stops before "installs": only the chosen installation is read, not the last of the list
+  kind=$(printf '%s' "$info" | sed -n 's/^{[^[]*"kind": "\([^"]*\)".*/\1/p' | head -n 1)
+  run=$(printf '%s' "$info" | sed -n 's/^{[^[]*"run": "\([^"]*\)".*/\1/p' | head -n 1)
   INK_KIND=${kind:-missing}
   case $kind in
     flatpak) INK_BIN="" ;;
@@ -265,7 +266,7 @@ case $cmd in
     echo "os: $OS"
     if [[ $BACKEND == missing ]]; then echo "inkscape: NOT INSTALLED"; ok=5
     else
-      v=$("$PLUGIN_DIR/scripts/env_detect" inkscape | sed -n 's/.*"version": "\([^"]*\)".*/\1/p' | head -n 1)
+      v=$("$PLUGIN_DIR/scripts/env_detect" inkscape | sed -n 's/^{[^[]*"version": "\([^"]*\)".*/\1/p' | head -n 1)
       echo "inkscape: ${v:-unknown} ($INK_KIND)"
       case $v in 0.*|1.0*|1.1*|1.2*|1.3*) echo "version: TOO OLD (1.4 or newer required)"; ok=1 ;; esac
     fi

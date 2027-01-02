@@ -31,7 +31,8 @@ OS=$(os_name)
 msg()  { echo "[kmedia] $*" >&2; }
 fail() { msg "ERROR: $1"; exit "${2:-2}"; }
 
-json_field() { sed -n "s/.*\"$1\": \"\\([^\"]*\\)\".*/\\1/p" | head -n 1; }
+# ^{[^[]* stops before "installs": only the chosen installation is read, not the last of the list
+json_field() { sed -n "s/^{[^[]*\"$1\": \"\\([^\"]*\\)\".*/\\1/p" | head -n 1; }
 
 KD_KIND=missing; KD_PATH=""; KD_VERSION=""
 detect() {
